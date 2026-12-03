@@ -1,107 +1,133 @@
 # Basic Audio Player
 
-A small, offline music player for Android. It lists the music stored on the phone and
-plays it in the background, with the notification, lock screen and Bluetooth controls
-Android users expect. The UI follows the Google Pixel look: Material You colors from the
-wallpaper, the Pixel "squiggly" seek bar and a play button that changes shape.
+A small, offline music player for Android, built for one phone: the Galaxy S22 Ultra
+(Exynos 2200) on the latest Android. It lists the music stored on the phone and plays it in
+the background, with the notification, lock screen and Bluetooth controls Android users
+expect. The UI follows the Google Pixel look: Material You colors from the wallpaper, the
+Pixel "squiggly" seek bar and a play button that changes shape.
 
-Kotlin, Jetpack Compose (Material 3) and AndroidX Media3 (ExoPlayer). Android 6.0+.
+Kotlin, plain Android views, AndroidX Media3 ExoPlayer, and a small C++ library with
+libFLAC, libspeex and libopenmpt. Android 16 (API 36) and 64-bit ARM only.
+
+The goal is the least RAM, CPU and battery use while playing, at the cost of APK size and
+code. There is no Compose, AppCompat or media3-session: the UI is framework views and the
+media controls are the framework `MediaSession`.
+
+## Formats
+
+| Format | Decoded by |
+| --- | --- |
+| MP3, AAC, M4A | Android, or the audio chip with the screen off (if it supports the format) |
+| Opus (`.opus`, Ogg Opus) | Android |
+| Ogg Vorbis, Ogg FLAC | Android |
+| WAV: 8/16/24/32-bit integer, 32/64-bit float, RF64, any rate | ExoPlayer reads it directly |
+| FLAC up to 24-bit / 192 kHz | Android |
+| FLAC above that (up to 32-bit / 768 kHz and beyond) | libFLAC 1.5.0 |
+| Speex (`.spx`, or `.ogg` carrying Speex) | libspeex 1.2.1 + libogg 1.3.6 |
+| XM, MOD, S3M, IT, MPTM | libopenmpt 0.8.10, rendered at 48 kHz float stereo |
+
+The first bytes of each file decide (`FormatSniffer`). Formats Android already decodes
+well stay with Android. The native decoders present their output to ExoPlayer as a WAV
+stream (`DecodedWavDataSource`), so buffering, seeking, gapless playback and the audio
+output are the same code path for every format. 64-bit float WAV and 32-bit FLAC reach the
+audio output as 32-bit float, which is what Android mixes in.
+
+FLAC cannot be 64-bit: the format stops at 32 bits per sample.
+
+Android does not index `.xm`, `.mod` or `.spx` as music. Add the folder that holds them
+under **Folders** in the app; it is scanned along with the MediaStore library.
 
 ## Features
 
-- **Library**: every music file MediaStore knows about, with title, artist and duration,
-  sorted by title using the phone's language rules. Refreshed whenever the app comes back
-  to the foreground.
-- **Background playback** through a Media3 `MediaSessionService`: media notification,
+- **Library**: every music file MediaStore knows about plus the added folders, with title,
+  artist and duration, sorted by title using the phone's language rules. Refreshed whenever
+  the app comes back to the foreground.
+- **Background playback** in a foreground service while playing: media notification,
   lock screen, Bluetooth and headset buttons. Tapping the notification reopens the app.
-- **Well-behaved audio**: takes audio focus (pauses for calls and other apps), pauses
-  when headphones are unplugged, gapless between tracks, and starts (or resumes after a
-  seek) as soon as a quarter second of audio is buffered.
-- **Pixel look**:
-  - Material You dynamic color from the wallpaper on Android 12+, with a matching
-    fallback palette (generated from Pixel's default blue seed) on older versions.
-  - Light and dark mode following the system.
-  - Google Sans, read from the system on Pixel phones (nothing is bundled).
-  - A wavy seek bar that flows while playing and flattens when paused, and a play button
-    that morphs from a circle into a rounded square, as in the Pixel media controls.
-  - Grouped, rounded list rows as in Android 16 settings, and a themed (monochrome)
-    launcher icon.
+  When paused the service leaves the foreground and Android may reclaim it.
+- **Well-behaved audio**: audio focus (pauses for calls and other apps), pauses when
+  headphones are unplugged, gapless between tracks, and starts (or resumes after a seek)
+  once a quarter second of audio is buffered.
+- **Hardware offload with the screen off.** While the screen is off, MP3 and AAC (and
+  whatever else the chip reports it can decode gaplessly) are decoded by the audio chip from a
+  large buffer while the CPU sleeps. With the screen on, and before any seek from the lock
+  screen or Bluetooth, offload is off, because the chip can go silent after quick repeated
+  seeks.
+- **USB DACs at the file's sample rate.** With a USB DAC attached, the app asks Android to
+  run the USB output at the track's sample rate in float or the deepest integer format the
+  DAC offers, instead of resampling everything to one rate. This is Android's mixer path,
+  not exclusive bit-perfect mode: volume and other apps' sounds still work.
+- **Pixel look**: Material You colors from the wallpaper, light and dark mode following the
+  system, a wavy seek bar that flows while playing and flattens when paused, a play button
+  that morphs from a circle into a rounded square, and grouped rounded list rows as in
+  Android 16 settings.
 
 ## Project layout
 
-Everything lives in `app/src/main/java/.../ui/activitys/`:
+`app/src/main/java/com/ferhatozcelik/jetpackcomposetemplate/`:
 
 | File | What it does |
 | --- | --- |
-| `AudioPlayerService.kt` | Owns ExoPlayer and the `MediaSession`. Media3 does the notification and controls. |
-| `AudioViewModel.kt` | Queries MediaStore, connects one `MediaController` to the service and mirrors the player as Compose state. |
-| `MainActivity.kt` | The activity, the permission flow and the track list. |
-| `NowPlaying.kt` | The docked player card: artwork, wavy seek bar, play/pause and skip buttons. |
-| `Theme.kt` | Material You colors, fallback palette and Google Sans typography. |
+| `playback/PlaybackService.kt` | Owns ExoPlayer; foreground only while playing. |
+| `playback/Players.kt` | Builds ExoPlayer with only the audio renderer, float output and the routing data source. |
+| `playback/SystemMediaControls.kt` | Framework `MediaSession` and media-style notification. |
+| `playback/ScreenOffOffload.kt` | Turns offload on with the screen off, off with it on or before a seek. |
+| `playback/UsbRateMatchingAudioSink.kt` | Sets the USB output's sample rate and format per track. |
+| `playback/FormatSniffer.kt` | Picks Android or a native decoder from the file header. |
+| `playback/RoutingDataSource.kt` | Sends each file to Android's reader or the native decoder. |
+| `playback/DecodedWavDataSource.kt`, `WavHeader.kt`, `NativeDecoder.kt` | Native decoder output as an RF64 WAV stream. |
+| `library/Library.kt`, `FolderStore.kt` | MediaStore query, added folders, sorting. |
+| `ui/MainActivity.kt` | The activity, permission flow, list and folders dialog. |
+| `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |
+
+`app/src/main/cpp/` holds the JNI bridge and one decoder class per library. CMake downloads
+the libraries' release tarballs (checked by SHA-256) and links them statically into one
+`libbapdecoders.so`.
 
 ```mermaid
 graph TD
-    MS["MediaStore"] -->|"query on Dispatchers.IO"| VM["AudioViewModel"]
-    VM -->|"Compose state"| UI["Compose UI"]
-    UI -->|"play, pause, seek"| VM
-    VM -->|"MediaController"| S["AudioPlayerService"]
-    S -->|"player events"| VM
-    S --> P["ExoPlayer"]
-    S --> N["Notification, lock screen, Bluetooth"]
+    F["File (MediaStore or added folder)"] --> R["RoutingDataSource"]
+    R -->|"MP3, AAC, Opus, Vorbis, WAV, FLAC <= 24/192"| X["ExoPlayer extractors"]
+    R -->|"hi-res FLAC, Speex, modules"| N["libFLAC / libspeex / libopenmpt"]
+    N -->|"PCM as RF64 WAV"| X
+    X --> D["MediaCodec (Android or audio chip)"]
+    D --> S["Audio sink: float, USB rate matching"]
+    P["PlaybackService"] --> X
+    P --> C["MediaSession + notification"]
 ```
 
 ## Where the efficiency comes from
 
-The app is small, so most of the work is in not doing things.
+**No UI toolkit in memory.** Plain views draw with what the system has already loaded in
+every app's process; Compose, its runtime and its fonts are gone.
 
-**The playing position never recomposes the UI.** While music plays, the position is
-refreshed about 30 times a second, and the wave moves with it. The position is read inside
-the seek bar's `Canvas` draw lambda, so a change only redraws that one canvas; Compose
-skips composition and layout. The elapsed-time label sits in its own small composable
-behind `derivedStateOf`, so it recomposes once per second. The position comes from
-`MediaController.currentPosition`, which is extrapolated locally from the last player
-update, so reading it costs no IPC. Thirty updates a second keeps the wave smooth while
-drawing a quarter of the frames a 120 Hz screen would. The loop stops by itself in the
-background, because Compose pauses its frame clock when the activity is stopped.
+**The playing position redraws one view.** While music plays, only the seek bar redraws,
+about 30 times a second, reading the position straight from the player. The elapsed-time
+label changes once a second. When the window isn't shown the seek bar draws nothing and
+schedules no frames.
 
-**One controller, connected once.** The `MediaController` lives in the ViewModel, so it
-survives rotation and is released in `onCleared`. Player state arrives through a single
-`onEvents` listener that copies it into Compose state; writing an unchanged value
-recomposes nothing.
+**One renderer.** ExoPlayer is built with only the audio renderer, so the video, text and
+metadata renderers and their decoders are never loaded.
 
-**Nothing is loaded until you press play.** Opening the app does not prepare the player,
-so no decoder is created and no notification appears until a song is chosen. The full
-playlist is only sent to the service when it differs from what the player already holds.
+**No session library.** The framework `MediaSession` and `Notification.MediaStyle` replace
+media3-session, which ran a second player wrapper and a binder-backed controller.
 
-**Artwork is decoded once, small.** ExoPlayer already extracts the embedded cover while
-reading the file. The ViewModel decodes those bytes off the main thread at the smallest
-power-of-two scale that still fits the 56dp thumbnail, instead of re-reading the file.
+**Native decoders only when needed.** The `.so` is loaded the first time a file needs it.
+Decoders read with `pread` from the file descriptor and hand ExoPlayer 4096-frame blocks.
 
-**Buffering is tuned for files on the phone.** By default ExoPlayer waits for a full second
-of audio before it starts, and again after every seek. Files on the phone read far faster
-than they play, so the app starts once a quarter second is buffered. ExoPlayer's other
-local-file defaults already fit: it reads up to 50 seconds ahead in one burst (less for very
-large files), then leaves storage idle until under a second is left. The device's decoder
-list, which ExoPlayer would otherwise read right before the first song, is loaded in the
-background when the service starts.
+**Offload with the screen off, as above, and few wake-ups otherwise.** ExoPlayer's dynamic
+scheduling runs the playback loop only when the audio buffer needs refilling. A local wake
+lock keeps playback going with the screen off and is released when paused.
 
-**Few wake-ups while playing.** ExoPlayer's dynamic scheduling (on by default) runs the
-playback loop only when the audio buffer needs refilling, about four times a second,
-instead of every 10 ms. The session does not push a position update to the system media
-controls every 3 seconds; they work out the position themselves, and still get every seek,
-pause and track change. A local wake lock keeps playback going with the screen off and is
-released when paused. No audio effects are attached to the session.
-
-**The build strips what is unused.** R8 runs with optimizations (`proguard-android-optimize.txt`)
-plus resource shrinking. There is no AppCompat, no extended icon set (the six icons are
-vector drawables) and no Palette library. A wildcard baseline profile marks all app code,
-and all of Media3, which ships no profile of its own, for ahead-of-time compilation, so file
-parsing and decoding don't start out interpreted after each install. Compose ships its own
-profiles. The release APK is about 2.0 MB.
+**Built for one CPU.** Native code is compiled for ARMv8.2-A (the Exynos 2200's cores) with
+unused sections stripped; Kotlin targets API 36 with no compatibility shims. R8 runs with
+optimizations and resource shrinking, and a baseline profile precompiles the app and Media3
+at install time.
 
 ## Building
 
-Requires JDK 17.
+Requires JDK 17, the Android SDK with NDK, and CMake 3.22.1 (Gradle installs the last two
+if missing). The first build downloads the decoder libraries.
 
 ```
 ./gradlew assembleRelease
@@ -112,8 +138,9 @@ with `./gradlew testReleaseUnitTest`.
 
 ### CI and signing
 
-GitHub Actions builds every pull request, and every push to `master` publishes the APK
-as the `latest` release.
+GitHub Actions builds every push to `master`, every pull request and every manual run
+(Actions > Build and Release Android APK > Run workflow, on any branch). Each run keeps the
+APK as a downloadable artifact; only a push to `master` replaces the `latest` release.
 
 By default CI signs with a throwaway debug key that changes on every run, so Android
 refuses to install a new APK over the previous one. To sign every build with the same
@@ -139,16 +166,11 @@ the old app to be uninstalled once; after that, updates install normally.
 
 - **Equalizer and bass boost.** The earlier version attached both at a fixed setting
   with no way to change them, which colored the sound.
-- **Hardware audio offload.** Letting the audio chip decode saves battery during long
-  screen-off listening, but only for MP3, AAC and Opus (never FLAC or WAV), and only on
-  phones that support it. While offloaded, ExoPlayer sleeps until the chip asks for more
-  data, with no timeout, so a lost request leaves playback silent until the next seek,
-  which fits the silence seen after quick repeated seeking. It also rebuilt a 50-second
-  buffer on every seek. Reliable seeking won over that battery saving.
 - **Colors from album art.** The app uses the wallpaper colors instead, like other Pixel
   apps. The artwork still shows in the player card.
-- **A native (C++/Oboe) audio engine.** Exclusive, low-latency audio matters for
-  instruments and games, not for playing files.
+- **Exclusive bit-perfect USB output.** Android 14+ can give one app a USB DAC to itself,
+  but that mutes every other sound and needs its own volume handling. Matching the sample
+  rate gets most of the benefit.
 
 ## License
 

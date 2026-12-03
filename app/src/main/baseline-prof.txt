@@ -1,5 +1,5 @@
 # The app's own code is small and runs at startup, so all of it is precompiled at
-# install time. Compose and the other libraries ship their own profiles.
+# install time.
 HSPLcom/ferhatozcelik/jetpackcomposetemplate/**->**(**)**
 Lcom/ferhatozcelik/jetpackcomposetemplate/**;
 

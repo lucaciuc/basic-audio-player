@@ -1,5 +1,6 @@
-# Everything else (the service, Compose, Media3) is covered by the rules AGP and the
-# libraries ship, so the app only adds one optimization.
+# Everything else (the service, the custom views in the layouts, the JNI methods of
+# NativeDecoder, Media3) is covered by the rules AGP and Media3 ship, so the app only adds
+# one optimization.
 
 # Drop verbose/debug/info logging from release builds. Warnings and errors stay so
 # `adb logcat` can still explain playback problems on a user's device.

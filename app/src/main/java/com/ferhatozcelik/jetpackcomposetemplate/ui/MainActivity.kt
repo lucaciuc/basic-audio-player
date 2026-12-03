@@ -1,0 +1,256 @@
+package com.ferhatozcelik.jetpackcomposetemplate.ui
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.IBinder
+import android.provider.Settings
+import android.view.View
+import android.view.WindowInsets
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import com.ferhatozcelik.jetpackcomposetemplate.R
+import com.ferhatozcelik.jetpackcomposetemplate.library.FolderStore
+import com.ferhatozcelik.jetpackcomposetemplate.library.Library
+import com.ferhatozcelik.jetpackcomposetemplate.library.Track
+import com.ferhatozcelik.jetpackcomposetemplate.playback.PlaybackService
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * The library and the player card, built from plain Android views: no UI toolkit is loaded
+ * beyond what the system already has in memory.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var io: ExecutorService
+    private lateinit var list: ListView
+    private lateinit var adapter: TrackAdapter
+    private lateinit var count: TextView
+    private lateinit var permission: View
+    private lateinit var permissionButton: Button
+    private lateinit var card: View
+    private lateinit var nowPlaying: NowPlayingCard
+    private lateinit var folders: FolderStore
+
+    private var service: PlaybackService? = null
+    private var tracks: List<Track>? = null
+    private var loading = false
+    private var askedForPermission = false
+    private var permissionBlocked = false
+    private var bottomInset = 0
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            val service = (binder as PlaybackService.LocalBinder).service
+            this@MainActivity.service = service
+            service.player.addListener(errorListener)
+            nowPlaying.attach(service.player)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            nowPlaying.detach()
+            service = null
+        }
+    }
+
+    private val errorListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val message = error.cause?.message ?: error.localizedMessage
+            Toast.makeText(this@MainActivity, getString(R.string.playback_error, message), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        io = Executors.newSingleThreadExecutor()
+        folders = FolderStore(this)
+        askedForPermission = savedInstanceState?.getBoolean(STATE_ASKED) ?: false
+
+        list = findViewById(R.id.list)
+        permission = findViewById(R.id.permission)
+        permissionButton = findViewById(R.id.permission_button)
+        card = findViewById(R.id.now_playing)
+
+        val header = layoutInflater.inflate(R.layout.header_library, list, false)
+        count = header.findViewById(R.id.count)
+        header.findViewById<View>(R.id.folders).setOnClickListener { showFolders() }
+        list.addHeaderView(header, null, false)
+        adapter = TrackAdapter(this)
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, position, _ ->
+            val all = tracks ?: return@setOnItemClickListener
+            service?.play(all, position - list.headerViewsCount)
+        }
+
+        nowPlaying = NowPlayingCard(card, io)
+        nowPlaying.onChanged = { id ->
+            adapter.currentId = id
+            updateListPadding()
+        }
+        card.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) updateListPadding()
+        }
+
+        permissionButton.setOnClickListener {
+            if (permissionBlocked) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            } else {
+                requestPermissions(arrayOf(AUDIO_PERMISSION), REQUEST_AUDIO)
+            }
+        }
+
+        // Edge to edge: the list scrolls under the status bar, the card sits above the navigation bar.
+        val root = findViewById<View>(R.id.root)
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val gutter = (16 * resources.displayMetrics.density).toInt()
+            header.setPadding(header.paddingLeft, bars.top + (48 * resources.displayMetrics.density).toInt(), header.paddingRight, header.paddingBottom)
+            list.setPadding(bars.left + gutter, 0, bars.right + gutter, list.paddingBottom)
+            permission.setPadding(bars.left + gutter * 2, bars.top, bars.right + gutter * 2, bars.bottom)
+            (card.layoutParams as FrameLayout.LayoutParams).apply {
+                leftMargin = bars.left + gutter * 3 / 4
+                rightMargin = bars.right + gutter * 3 / 4
+                bottomMargin = bars.bottom + gutter / 2
+                card.layoutParams = this
+            }
+            bottomInset = bars.bottom
+            updateListPadding()
+            WindowInsets.CONSUMED
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        bindService(Intent(this, PlaybackService::class.java), connection, BIND_AUTO_CREATE)
+        // On every start: catches a permission granted in Settings and files added meanwhile.
+        if (hasAudioPermission()) {
+            showPermissionRequest(false)
+            loadLibrary()
+        } else {
+            showPermissionRequest(true)
+            if (!askedForPermission) {
+                askedForPermission = true
+                requestPermissions(arrayOf(AUDIO_PERMISSION), REQUEST_AUDIO)
+            }
+        }
+    }
+
+    override fun onStop() {
+        service?.player?.removeListener(errorListener)
+        nowPlaying.detach()
+        unbindService(connection)
+        service = null
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        io.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_ASKED, askedForPermission)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQUEST_AUDIO) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        // After "Don't allow" twice Android stops showing the dialog; only Settings can help then.
+        permissionBlocked = !granted && !shouldShowRequestPermissionRationale(AUDIO_PERMISSION)
+        showPermissionRequest(!granted)
+        if (granted) loadLibrary()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_FOLDER || resultCode != RESULT_OK) return
+        val tree = data?.data ?: return
+        runCatching { folders.add(tree) }
+            .onSuccess { loadLibrary(force = true) }
+            .onFailure { Toast.makeText(this, R.string.folder_error, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun hasAudioPermission() = checkSelfPermission(AUDIO_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    private fun showPermissionRequest(show: Boolean) {
+        permission.visibility = if (show) View.VISIBLE else View.GONE
+        list.visibility = if (show) View.GONE else View.VISIBLE
+        permissionButton.setText(if (permissionBlocked) R.string.permission_settings else R.string.permission_allow)
+    }
+
+    private fun loadLibrary(force: Boolean = false) {
+        if (loading && !force) return
+        loading = true
+        io.execute {
+            val result = Library.load(this)
+            runOnUiThread {
+                loading = false
+                if (isDestroyed) return@runOnUiThread
+                tracks = result
+                adapter.tracks = result
+                count.text = if (result.isEmpty()) getString(R.string.no_music)
+                else resources.getQuantityString(R.plurals.song_count, result.size, result.size)
+            }
+        }
+    }
+
+    private fun showFolders() {
+        val added = folders.folders()
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.folders)
+            .setPositiveButton(R.string.add_folder) { _, _ ->
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_FOLDER)
+            }
+            .setNegativeButton(R.string.close, null)
+        if (added.isEmpty()) {
+            builder.setMessage(R.string.folders_empty)
+        } else {
+            builder.setItems(added.map(FolderStore::label).toTypedArray()) { _, which -> confirmRemove(added[which]) }
+        }
+        builder.show()
+    }
+
+    private fun confirmRemove(tree: Uri) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.remove_folder_title, FolderStore.label(tree)))
+            .setMessage(R.string.remove_folder_body)
+            .setPositiveButton(R.string.remove) { _, _ ->
+                folders.remove(tree)
+                loadLibrary(force = true)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Keeps the last rows reachable above the card (or the navigation bar without it). */
+    private fun updateListPadding() {
+        val gutter = (16 * resources.displayMetrics.density).toInt()
+        val bottom = if (card.visibility == View.VISIBLE && card.height > 0) {
+            card.height + (card.layoutParams as FrameLayout.LayoutParams).bottomMargin + gutter / 2
+        } else {
+            bottomInset + gutter
+        }
+        if (list.paddingBottom != bottom) list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, bottom)
+    }
+
+    private companion object {
+        const val AUDIO_PERMISSION = Manifest.permission.READ_MEDIA_AUDIO
+        const val REQUEST_AUDIO = 1
+        const val REQUEST_FOLDER = 2
+        const val STATE_ASKED = "askedForPermission"
+    }
+}

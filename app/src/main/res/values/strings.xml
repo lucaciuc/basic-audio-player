@@ -16,4 +16,15 @@
     <string name="next">Next</string>
     <string name="previous">Previous</string>
     <string name="seek">Playback position</string>
+    <string name="playback_error">Can\'t play this file: %s</string>
+    <string name="channel_playback">Playback</string>
+    <string name="folders">Folders</string>
+    <string name="folders_empty">Music in folders Android doesn\'t index (such as .xm, .mod and .spx files) shows up once you add the folder here.</string>
+    <string name="add_folder">Add folder</string>
+    <string name="close">Close</string>
+    <string name="remove_folder_title">Remove %s?</string>
+    <string name="remove_folder_body">Its songs disappear from the list. The files stay on your phone.</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
+    <string name="folder_error">Couldn\'t add this folder.</string>
 </resources>
