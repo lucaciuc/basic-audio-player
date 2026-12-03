@@ -153,7 +153,7 @@ class AudioReport(private val context: Context) {
         }
     }
 
-    private inline fun IntArray.list(name: (Int) -> String) =
+    private fun IntArray.list(name: (Int) -> String) =
         if (isEmpty()) "any" else distinct().sorted().joinToString(", ", transform = name)
 
     private companion object {
