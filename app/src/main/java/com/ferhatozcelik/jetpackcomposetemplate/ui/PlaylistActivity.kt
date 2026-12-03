@@ -38,6 +38,7 @@ class PlaylistActivity : Activity() {
     /** Queue only: the list was changed and differs from what plays, until Play. */
     private var edited = false
     private var queueLoaded = false
+    private var dragMoved = false
 
     private lateinit var list: ListView
     private lateinit var adapter: EntryAdapter
@@ -104,11 +105,15 @@ class PlaylistActivity : Activity() {
             list,
             move = { from, to ->
                 entries.add(to, entries.removeAt(from))
+                dragMoved = true
                 adapter.notifyDataSetChanged()
             },
             onDragging = { position ->
                 adapter.dragging = position
-                if (position < 0) changed() // Saved once, when the row is dropped
+                if (position < 0 && dragMoved) {
+                    dragMoved = false
+                    changed() // Saved once, when the row is dropped
+                }
             },
         )
 

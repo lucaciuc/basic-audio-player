@@ -51,7 +51,10 @@ class DragReorder(
     fun start(row: View, position: Int) {
         from = position
         onDragging(from)
-        row.startDragAndDrop(null, View.DragShadowBuilder(row), null, 0)
+        if (!row.startDragAndDrop(null, View.DragShadowBuilder(row), null, 0)) {
+            from = -1
+            onDragging(-1)
+        }
     }
 
     private fun onDrag(event: DragEvent): Boolean {
