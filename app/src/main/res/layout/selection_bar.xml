@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown while rows are selected. Actions start hidden; each screen shows the ones it uses. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top"
+    android:background="@drawable/bg_card"
+    android:elevation="6dp"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="4dp"
+    android:visibility="gone">
+
+    <ImageButton
+        android:id="@+id/selection_close"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/clear_selection"
+        android:src="@drawable/ic_close"
+        android:tint="@color/on_surface" />
+
+    <TextView
+        android:id="@+id/selection_count"
+        style="@style/Text.Title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1" />
+
+    <Button
+        android:id="@+id/selection_range"
+        style="@style/Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/range" />
+
+    <Button
+        android:id="@+id/selection_remove"
+        style="@style/Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/remove"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/selection_add"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/add_to_playlist"
+        android:src="@drawable/ic_playlist_add"
+        android:tint="@color/on_surface"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/selection_play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/play_selected"
+        android:src="@drawable/ic_play"
+        android:tint="@color/primary"
+        android:visibility="gone" />
+</LinearLayout>

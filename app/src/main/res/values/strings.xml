@@ -41,4 +41,88 @@
     <string name="info_decoders_note">FLAC, Speex and tracker modules skip these and use decoders built into the app. The few FLAC files that can\'t (FLAC inside Ogg, or without a stated length) use Android\'s stock decoder rather than Samsung\'s.</string>
     <string name="info_history">Recent playback</string>
     <string name="info_history_empty">Nothing played yet. Play a song (try an MP3 with the screen off for a few seconds), then come back here to see how it was decoded.</string>
+    <!-- Repeat, shuffle and A–B on the player card -->
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_off">Don\'t repeat</string>
+    <string name="repeat_all">Repeat the whole queue</string>
+    <string name="repeat_one">Repeat each song</string>
+    <string name="repeat_forever">Forever</string>
+    <string name="repeat_times">%d times</string>
+    <string name="repeat_progress">%1$d/%2$d</string>
+    <string name="repeat_help">Tap the repeat button to switch between off, the whole queue and each song. A count plays the queue, or each song, that many times and then moves on.</string>
+    <string name="done">Done</string>
+    <string name="ab">A–B</string>
+    <string name="ab_marked">A–…</string>
+    <string name="ab_description_off">Loop a part: mark the start</string>
+    <string name="ab_description_marked">Loop a part: mark the end</string>
+    <string name="ab_description_looping">Looping a part. Tap to stop; touch and hold to save it to a playlist</string>
+    <string name="ab_hint">Tap A–B at the start of the part and again at its end to loop it. While it loops, touch and hold A–B to save the part to a playlist.</string>
+    <string name="queue">Queue</string>
+
+    <!-- Selecting rows -->
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="clear_selection">Clear selection</string>
+    <string name="range">Range</string>
+    <string name="play_selected">Play selected, in the order picked</string>
+
+    <!-- Playlists -->
+    <string name="playlists">Playlists</string>
+    <string name="playlists_empty">No playlists yet. Make one here, or long-press songs in your library and add them to a playlist.</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="new_playlist_ellipsis">New playlist…</string>
+    <string name="playlist_name">Name</string>
+    <string name="untitled_playlist">Playlist</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <plurals name="added_to_playlist">
+        <item quantity="one">Added %1$d entry to %2$s</item>
+        <item quantity="other">Added %1$d entries to %2$s</item>
+    </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <string name="save">Save</string>
+    <string name="saved_as">Saved as %s</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_title">Delete %s?</string>
+    <string name="more_options">More options</string>
+
+    <!-- Playlist and queue editor -->
+    <string name="queue_title">Queue</string>
+    <string name="queue_edited">%s · edited, press Play to hear it</string>
+    <string name="queue_empty">Nothing is queued. Play something from the library first.</string>
+    <string name="playlist_empty">This playlist is empty. In the library, long-press songs to select them, then add them here.</string>
+    <string name="play_from_here">Play from here</string>
+    <string name="edit_part">Part and repeats…</string>
+    <string name="add_part">Add another part of this song…</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="save_as_playlist">Save as playlist</string>
+    <string name="add_all_to_playlist">Add all to a playlist</string>
+    <string name="shuffle_order">Shuffle the order</string>
+    <string name="reverse_order">Reverse the order</string>
+    <string name="reset_parts">Whole songs, once each</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="whole_song">Whole song</string>
+    <string name="end_of_song">end</string>
+    <string name="times_badge">×%d</string>
+
+    <!-- Part dialog -->
+    <string name="part_start">Start</string>
+    <string name="part_end">End</string>
+    <string name="part_start_hint">0:00 (start of the song)</string>
+    <string name="part_end_hint">End of the song</string>
+    <string name="now">Now</string>
+    <string name="part_times">Play it</string>
+    <string name="part_help">Times as 1:02.5 or 62.5. "Now" takes the playing position, when this song is playing. To loop several parts in a row, add each as its own entry and set their order.</string>
+    <string name="part_bad_time">Not a time. Use 1:02.5 or 62.5</string>
+    <string name="part_end_before_start">The end must come after the start</string>
 </resources>

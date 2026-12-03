@@ -4,16 +4,21 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.ferhatozcelik.jetpackcomposetemplate.library.Track
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.AbLoop
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.Entry
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueueItems
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueuePlan
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.RepeatController
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -34,13 +39,24 @@ class PlaybackService : Service() {
     lateinit var player: ExoPlayer
         private set
 
+    /** Repeat and shuffle settings, applied to the player. */
+    lateinit var repeat: RepeatController
+        private set
+
+    lateinit var abLoop: AbLoop
+        private set
+
+    /** What the queue plays, entry by entry (an entry played twice is two queue items). */
+    var queue: List<Entry> = emptyList()
+        private set
+
     private lateinit var controls: SystemMediaControls
     private lateinit var offload: ScreenOffOffload
     private var started = false
     private var foreground = false
     private lateinit var tagReader: ExecutorService
     private val main = Handler(Looper.getMainLooper())
-    private val tagsChecked = HashSet<String>() // Queue entries whose file tags were already read
+    private val tagsChecked = HashSet<String>() // Files whose tags were already read for this queue
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -63,6 +79,8 @@ class PlaybackService : Service() {
         )
         player.addListener(listener)
         player.addAnalyticsListener(OutputMonitor(this, player))
+        repeat = RepeatController(this, player)
+        abLoop = AbLoop(player, repeat)
     }
 
     override fun onBind(intent: Intent): IBinder = LocalBinder()
@@ -72,15 +90,27 @@ class PlaybackService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Plays [tracks] from [index], replacing the queue only if it holds different tracks. */
-    fun play(tracks: List<Track>, index: Int) {
-        if (index !in tracks.indices) return
-        if (hasQueue(tracks)) {
-            player.seekTo(index, 0L)
+    /** Plays [tracks] from [index]. */
+    @JvmName("playTracks") // Same JVM signature as the entry version otherwise
+    fun play(tracks: List<Track>, index: Int) = play(tracks.map { it.toEntry() }, index)
+
+    /**
+     * Plays [entries] from entry [entryIndex]. If they are what the queue already holds,
+     * only jumps there, so the player keeps what it has buffered.
+     */
+    fun play(entries: List<Entry>, entryIndex: Int) {
+        if (entryIndex !in entries.indices) return
+        val item = QueuePlan.firstItemOf(entries, entryIndex)
+        if (entries == queue && player.mediaItemCount > item) {
+            abLoop.cancel()
+            player.seekTo(item, 0L)
         } else {
-            tagsChecked.clear() // The new queue entries start without the tags read before
-            player.setMediaItems(tracks.map { it.toMediaItem() }, index, 0L)
+            abLoop.forget()
+            queue = entries
+            tagsChecked.clear() // The new queue items start without the tags read before
+            player.setMediaItems(QueueItems.build(entries), item, 0L)
         }
+        repeat.restart()
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
     }
@@ -100,8 +130,10 @@ class PlaybackService : Service() {
     }
 
     private fun stop() {
+        abLoop.forget()
         player.stop()
         player.clearMediaItems()
+        queue = emptyList()
         controls.hide()
         stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
@@ -138,38 +170,28 @@ class PlaybackService : Service() {
      * nothing after one small read and are left as they are.
      */
     private fun readFileTags() {
-        val item = player.currentMediaItem ?: return
-        val uri = item.localConfiguration?.uri ?: return
-        if (!tagsChecked.add(item.mediaId)) return
+        val uri = player.currentMediaItem?.localConfiguration?.uri ?: return
+        if (!tagsChecked.add(uri.toString())) return
         tagReader.execute {
             val tags = contentResolver.readBytes(uri, FlacTags::read) ?: return@execute
-            main.post { applyTags(item.mediaId, tags) }
+            main.post { applyTags(uri, tags) }
         }
     }
 
-    private fun applyTags(mediaId: String, tags: FlacTags.Tags) {
-        val index = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == mediaId } ?: return
-        val item = player.getMediaItemAt(index)
-        val metadata = item.mediaMetadata.buildUpon().apply {
-            tags.title?.let { setTitle(it) }
-            tags.artist?.let { setArtist(it) }
-            tags.album?.let { setAlbumTitle(it) }
-            tags.picture?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
-        }.build()
-        player.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
+    /** Puts the tags into every queue item that plays this file (a song can be there often). */
+    private fun applyTags(uri: Uri, tags: FlacTags.Tags) {
+        for (index in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(index)
+            if (item.localConfiguration?.uri != uri) continue
+            val metadata = item.mediaMetadata.buildUpon().apply {
+                tags.title?.let { setTitle(it) }
+                tags.artist?.let { setArtist(it) }
+                tags.album?.let { setAlbumTitle(it) }
+                tags.picture?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
+            }.build()
+            player.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
+        }
     }
-
-    private fun hasQueue(tracks: List<Track>): Boolean =
-        player.mediaItemCount == tracks.size &&
-            tracks.indices.all { player.getMediaItemAt(it).mediaId == tracks[it].id }
-
-    private fun Track.toMediaItem() = MediaItem.Builder()
-        .setMediaId(id)
-        .setUri(uri)
-        // Shown until the player has read the file's own tags; the only ones for formats
-        // without tags, such as tracker modules.
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build())
-        .build()
 
     private companion object {
         const val TAG = "PlaybackService"

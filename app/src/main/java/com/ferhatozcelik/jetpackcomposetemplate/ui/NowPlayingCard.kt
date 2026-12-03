@@ -23,7 +23,7 @@ import java.util.concurrent.Executor
 @OptIn(UnstableApi::class)
 class NowPlayingCard(private val root: View, private val background: Executor) {
 
-    /** Called when the playing track changes (its media id) or the card shows or hides. */
+    /** Called when the playing song changes (its track id, the file's URI) or the card shows or hides. */
     var onChanged: ((currentId: String?) -> Unit)? = null
 
     private val artwork: ImageView = root.findViewById(R.id.artwork)
@@ -85,7 +85,7 @@ class NowPlayingCard(private val root: View, private val background: Executor) {
     }
 
     private fun sync(player: Player) {
-        val id = player.currentMediaItem?.mediaId
+        val id = player.currentMediaItem?.localConfiguration?.uri?.toString()
         root.visibility = if (id != null) View.VISIBLE else View.GONE
         if (id != currentId) {
             currentId = id

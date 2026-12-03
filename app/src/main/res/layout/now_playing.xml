@@ -114,4 +114,30 @@
             android:src="@drawable/ic_skip_next"
             android:tint="@color/on_surface" />
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/repeat_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <com.ferhatozcelik.jetpackcomposetemplate.ui.ToggleChip
+            android:id="@+id/shuffle"
+            style="@style/Chip" />
+
+        <com.ferhatozcelik.jetpackcomposetemplate.ui.ToggleChip
+            android:id="@+id/repeat"
+            style="@style/Chip" />
+
+        <com.ferhatozcelik.jetpackcomposetemplate.ui.ToggleChip
+            android:id="@+id/ab_loop"
+            style="@style/Chip"
+            android:text="@string/ab" />
+
+        <com.ferhatozcelik.jetpackcomposetemplate.ui.ToggleChip
+            android:id="@+id/queue"
+            style="@style/Chip" />
+    </LinearLayout>
 </LinearLayout>

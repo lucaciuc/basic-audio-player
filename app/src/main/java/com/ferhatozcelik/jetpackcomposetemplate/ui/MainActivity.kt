@@ -20,6 +20,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.ferhatozcelik.jetpackcomposetemplate.Features
 import com.ferhatozcelik.jetpackcomposetemplate.R
 import com.ferhatozcelik.jetpackcomposetemplate.library.FolderStore
 import com.ferhatozcelik.jetpackcomposetemplate.library.Library
@@ -42,6 +43,8 @@ class MainActivity : Activity() {
     private lateinit var permissionButton: Button
     private lateinit var card: View
     private lateinit var nowPlaying: NowPlayingCard
+    private lateinit var repeatControls: RepeatControls
+    private lateinit var selection: ListSelection<String>
     private lateinit var folders: FolderStore
 
     private var service: PlaybackService? = null
@@ -58,11 +61,13 @@ class MainActivity : Activity() {
             this@MainActivity.service = service
             service.player.addListener(errorListener)
             nowPlaying.attach(service.player)
+            repeatControls.attach(service)
             playPendingOpen()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             nowPlaying.detach()
+            repeatControls.detach()
             service = null
         }
     }
@@ -91,16 +96,45 @@ class MainActivity : Activity() {
         val header = layoutInflater.inflate(R.layout.header_library, list, false)
         count = header.findViewById(R.id.count)
         header.findViewById<View>(R.id.folders).setOnClickListener { showFolders() }
+        header.findViewById<View>(R.id.playlists).apply {
+            visibility = if (Features.PLAYLISTS) View.VISIBLE else View.GONE
+            setOnClickListener { PlaylistDialogs.showPlaylists(this@MainActivity) }
+        }
         header.findViewById<View>(R.id.info).setOnClickListener { startActivity(Intent(this, InfoActivity::class.java)) }
         list.addHeaderView(header, null, false)
         adapter = TrackAdapter(this)
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ ->
             val all = tracks ?: return@setOnItemClickListener
-            service?.play(all, position - list.headerViewsCount)
+            val index = position - list.headerViewsCount
+            if (selection.isActive) selection.toggle(all[index].id) else service?.play(all, index)
+        }
+
+        // Long-press starts picking songs; the order they're picked in is the order they play.
+        selection = ListSelection(this, findViewById(R.id.selection_bar), keys = { tracks.orEmpty().map { it.id } }) {
+            adapter.notifyDataSetChanged()
+        }
+        if (Features.SELECTION) {
+            adapter.selectionOrder = { selection.selection.orderOf(it.id) }
+            list.setOnItemLongClickListener { _, _, position, _ ->
+                val all = tracks ?: return@setOnItemLongClickListener false
+                selection.toggle(all[position - list.headerViewsCount].id)
+                true
+            }
+            selection.action(R.id.selection_play) { ids -> service?.play(tracksFor(ids), 0) }
+            if (Features.PLAYLISTS) {
+                selection.action(R.id.selection_add) { ids ->
+                    PlaylistDialogs.addToPlaylist(this, tracksFor(ids).map { it.toEntry() })
+                }
+            }
         }
 
         nowPlaying = NowPlayingCard(card, io)
+        repeatControls = RepeatControls(
+            card,
+            openQueue = { PlaylistDialogs.open(this, null) },
+            addToPlaylist = { entry -> PlaylistDialogs.addToPlaylist(this, listOf(entry)) },
+        )
         nowPlaying.onChanged = { id ->
             adapter.currentId = id
             updateListPadding()
@@ -119,6 +153,7 @@ class MainActivity : Activity() {
 
         // Edge to edge: the list scrolls under the status bar, the card sits above the navigation bar.
         val root = findViewById<View>(R.id.root)
+        val selectionBar = findViewById<View>(R.id.selection_bar)
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             val gutter = (16 * resources.displayMetrics.density).toInt()
@@ -130,6 +165,12 @@ class MainActivity : Activity() {
                 rightMargin = bars.right + gutter * 3 / 4
                 bottomMargin = bars.bottom + gutter / 2
                 card.layoutParams = this
+            }
+            (selectionBar.layoutParams as FrameLayout.LayoutParams).apply {
+                topMargin = bars.top + gutter / 2
+                leftMargin = bars.left + gutter / 2
+                rightMargin = bars.right + gutter / 2
+                selectionBar.layoutParams = this
             }
             bottomInset = bars.bottom
             updateListPadding()
@@ -182,6 +223,7 @@ class MainActivity : Activity() {
     override fun onStop() {
         service?.player?.removeListener(errorListener)
         nowPlaying.detach()
+        repeatControls.detach()
         unbindService(connection)
         service = null
         super.onStop()
@@ -232,10 +274,17 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@runOnUiThread
                 tracks = result
                 adapter.tracks = result
+                selection.retain(result.map { it.id })
                 count.text = if (result.isEmpty()) getString(R.string.no_music)
                 else resources.getQuantityString(R.plurals.song_count, result.size, result.size)
             }
         }
+    }
+
+    /** The picked songs, in pick order. */
+    private fun tracksFor(ids: List<String>): List<Track> {
+        val byId = tracks.orEmpty().associateBy { it.id }
+        return ids.mapNotNull { byId[it] }
     }
 
     private fun showFolders() {

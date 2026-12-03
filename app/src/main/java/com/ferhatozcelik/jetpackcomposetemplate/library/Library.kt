@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.Entry
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
@@ -13,6 +14,9 @@ import java.text.Collator
 /** A playable file. [durationMs] is 0 when unknown (files from added folders). */
 data class Track(val uri: Uri, val title: String, val artist: String?, val durationMs: Long) {
     val id: String get() = uri.toString()
+
+    /** The whole song, once, as a queue or playlist entry. */
+    fun toEntry(): Entry = Entry.of(id, title, artist)
 }
 
 /**

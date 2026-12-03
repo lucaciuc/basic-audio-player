@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+
+    <RadioGroup
+        android:id="@+id/repeat_mode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <RadioButton
+            android:id="@+id/repeat_mode_off"
+            style="@style/Text.BodyLarge"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="@string/repeat_off" />
+
+        <RadioButton
+            android:id="@+id/repeat_mode_all"
+            style="@style/Text.BodyLarge"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="@string/repeat_all" />
+
+        <RadioButton
+            android:id="@+id/repeat_mode_one"
+            style="@style/Text.BodyLarge"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="@string/repeat_one" />
+    </RadioGroup>
+
+    <NumberPicker
+        android:id="@+id/repeat_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp" />
+
+    <TextView
+        style="@style/Text.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/repeat_help" />
+</LinearLayout>

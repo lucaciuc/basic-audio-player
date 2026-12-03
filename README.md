@@ -65,10 +65,47 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
   the last songs were actually decoded, including whether offload kicked in with the screen
   off. No adb needed.
 - **Open with**: other apps and file managers can open audio files in the player.
+- **Repeat, parts and playlists** (see below).
 - **Pixel look**: Material You colors from the wallpaper, light and dark mode following the
   system, a wavy seek bar that flows while playing and flattens when paused, a play button
   that morphs from a circle into a rounded square, and grouped rounded list rows as in
   Android 16 settings.
+
+## Repeat, parts and playlists
+
+Everything that plays is a list of *entries*. An entry is a song, or a part of it (from a
+start time to an end time), played a number of times in a row. The repeat button then
+repeats the whole list or each entry. Every combination comes out of those three pieces:
+
+| To repeat | Do this |
+| --- | --- |
+| A song | Repeat button until it shows the single-song icon. |
+| A song N times, then go on | Long-press the repeat button: *Each song*, N times. |
+| The library or a playlist | Repeat button on *All*; long-press to stop after N passes. |
+| A part of a song, now | A–B button at the start of the part, again at its end. Again to stop. |
+| Several parts of a song, in any order | Queue (or a playlist): *Part and repeats…* on the song, *Add another part* for each further part, then drag them into order. |
+| A part of the library or a playlist | Long-press the first song, tap the last, *Range*. Picking the last song first plays the range backwards. |
+| Chosen songs in a chosen order | Long-press, then tap songs in the order they should play; the badge shows the order. Play, or add to a playlist. |
+| Parts of several songs, in any order | Build a playlist: each entry gets its part and play count, rows are dragged into order. |
+| A part N times inside a playlist | *Part and repeats…* on the entry: play count. |
+
+Then any of these can be repeated as a whole, a set number of times or forever, and
+shuffled. Playlists are saved in the app's own storage (`playlists.json`); the queue
+editor (the queue button on the player card) changes what is playing without saving it.
+
+Parts are cut sample-accurately by ExoPlayer (`ClippingConfiguration`), and an entry
+played several times becomes that many queue items in a row, so repeats of a part are
+gapless. The A–B loop swaps the playing item for a clipped copy of itself and back, without
+stopping playback.
+
+### Turning features off
+
+`Features.kt` has a switch for each part: repeat button, shuffle, A–B loop, selection in
+the library, playlists and the queue editor. Setting one to `false` hides its buttons and
+menus, and R8 leaves the code behind it out of the APK. To remove one for good, delete the
+files its comment names and the code behind each `if (Features.X)`. The `repeat` package
+underneath (entries, parts, repeat counting) is plain Kotlin with unit tests and no
+Android views.
 
 ## Project layout
 
@@ -89,6 +126,14 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
 | `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
 | `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
 | `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |
+| `Features.kt` | Switches for the optional features below. |
+| `repeat/Entry.kt`, `PartTime.kt` | Entries (song, part, times), playlists, how entries become queue items, time text. |
+| `repeat/RepeatPolicy.kt`, `RepeatController.kt` | Repeat modes with counts, and feeding them the player's events. |
+| `repeat/QueueItems.kt`, `AbLoop.kt` | Entries to ExoPlayer media items with clipping; the A–B loop. |
+| `repeat/Playlists.kt`, `OrderedSelection.kt` | Saved playlists (JSON, `AtomicFile`); a selection that keeps pick order. |
+| `ui/RepeatControls.kt`, `RepeatDialog.kt`, `ToggleChip.kt` | Shuffle, repeat, A–B and queue buttons on the player card. |
+| `ui/PlaylistActivity.kt`, `EntryAdapter.kt`, `PartDialog.kt`, `PlaylistDialogs.kt` | Playlist and queue editor, part dialog, playlist pickers. |
+| `ui/ListSelection.kt`, `DragReorder.kt`, `RowStyle.kt` | Ordered multi-select with its bar, drag to reorder, list row look. |
 
 `app/src/main/cpp/` holds the JNI bridge and one decoder class per library. CMake downloads
 the libraries' release tarballs (checked by SHA-256) and links them statically into one
