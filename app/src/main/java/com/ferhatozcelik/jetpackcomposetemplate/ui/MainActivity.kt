@@ -91,6 +91,7 @@ class MainActivity : Activity() {
         val header = layoutInflater.inflate(R.layout.header_library, list, false)
         count = header.findViewById(R.id.count)
         header.findViewById<View>(R.id.folders).setOnClickListener { showFolders() }
+        header.findViewById<View>(R.id.info).setOnClickListener { startActivity(Intent(this, InfoActivity::class.java)) }
         list.addHeaderView(header, null, false)
         adapter = TrackAdapter(this)
         list.adapter = adapter

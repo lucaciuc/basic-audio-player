@@ -53,6 +53,7 @@ class PlaybackService : Service() {
             stopIntent = Intent(this, PlaybackService::class.java).setAction(ACTION_STOP),
         )
         player.addListener(listener)
+        player.addAnalyticsListener(OutputMonitor(this, player))
     }
 
     override fun onBind(intent: Intent): IBinder = LocalBinder()

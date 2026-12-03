@@ -63,10 +63,10 @@ class UsbRateMatchingAudioSink(context: Context, sink: AudioSink) : ForwardingAu
         }
     }
 
-    private companion object {
-        const val TAG = "UsbRateMatching"
+    companion object {
+        private const val TAG = "UsbRateMatching"
 
-        // Must match the attributes the player uses (media, music).
+        /** The attributes the player uses (media, music). Also read by the info screen. */
         val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -76,7 +76,7 @@ class UsbRateMatchingAudioSink(context: Context, sink: AudioSink) : ForwardingAu
 
         // Least to most preferred. High-resolution files arrive as float, so a float mixer
         // passes them on unchanged; 32-bit and 24-bit integer still carry 24-bit audio exactly.
-        val ENCODING_PREFERENCE = listOf(
+        private val ENCODING_PREFERENCE = listOf(
             AudioFormat.ENCODING_PCM_16BIT,
             AudioFormat.ENCODING_PCM_24BIT_PACKED,
             AudioFormat.ENCODING_PCM_32BIT,

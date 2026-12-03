@@ -28,6 +28,16 @@
             android:textColor="@color/on_surface_variant" />
     </LinearLayout>
 
+    <ImageButton
+        android:id="@+id/info"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="4dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/info_title"
+        android:src="@drawable/ic_info"
+        android:tint="@color/on_surface_variant" />
+
     <Button
         android:id="@+id/folders"
         style="@style/Button.Tonal"

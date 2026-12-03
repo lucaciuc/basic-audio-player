@@ -41,6 +41,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.InfoActivity"
+            android:exported="false"
+            android:label="@string/info_title" />
+
         <!-- The notification, lock screen and Bluetooth controls reach the service through its
              media session, so the service itself needs no outside entry point. -->
         <service

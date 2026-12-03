@@ -27,4 +27,18 @@
     <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
     <string name="folder_error">Couldn\'t add this folder.</string>
+    <string name="back">Back</string>
+    <string name="info_title">Audio info</string>
+    <string name="info_output">Playing through</string>
+    <string name="info_offload">Audio chip decoding (offload)</string>
+    <string name="offload_gapless">yes, gapless</string>
+    <string name="offload_no_gapless">yes, but not gapless (not used)</string>
+    <string name="offload_no">no</string>
+    <string name="info_offload_note">The app hands these to the chip only while the screen is off. FLAC, Vorbis, WAV and the formats the app decodes itself are always decoded by the processor. The answer can change with the output: check again with Bluetooth or USB connected.</string>
+    <string name="info_usb">USB DAC</string>
+    <string name="info_usb_none">No USB audio device connected.</string>
+    <string name="info_decoders">Android\'s decoders</string>
+    <string name="info_decoders_note">FLAC above 24-bit or 192 kHz, Speex and tracker modules skip these and use the decoders built into the app.</string>
+    <string name="info_history">Recent playback</string>
+    <string name="info_history_empty">Nothing played yet. Play a song (try an MP3 with the screen off for a few seconds), then come back here to see how it was decoded.</string>
 </resources>

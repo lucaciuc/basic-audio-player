@@ -57,6 +57,12 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
   run the USB output at the track's sample rate in float or the deepest integer format the
   DAC offers, instead of resampling everything to one rate. This is Android's mixer path,
   not exclusive bit-perfect mode: volume and other apps' sounds still work.
+- **Audio info screen** (the ⓘ button): the current output device and what it accepts,
+  which formats the audio chip can decode by itself (asked from Android the same way
+  ExoPlayer asks), a USB DAC's formats, Android's decoders and their limits, and a log of how
+  the last songs were actually decoded, including whether offload kicked in with the screen
+  off. No adb needed.
+- **Open with**: other apps and file managers can open audio files in the player.
 - **Pixel look**: Material You colors from the wallpaper, light and dark mode following the
   system, a wavy seek bar that flows while playing and flattens when paused, a play button
   that morphs from a circle into a rounded square, and grouped rounded list rows as in
@@ -77,7 +83,8 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
 | `playback/RoutingDataSource.kt` | Sends each file to Android's reader or the native decoder. |
 | `playback/DecodedWavDataSource.kt`, `WavHeader.kt`, `NativeDecoder.kt` | Native decoder output as an RF64 WAV stream. |
 | `library/Library.kt`, `FolderStore.kt` | MediaStore query, added folders, sorting. |
-| `ui/MainActivity.kt` | The activity, permission flow, list and folders dialog. |
+| `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
+| `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
 | `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |
 
 `app/src/main/cpp/` holds the JNI bridge and one decoder class per library. CMake downloads
