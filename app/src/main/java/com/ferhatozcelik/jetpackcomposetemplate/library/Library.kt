@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
@@ -37,6 +38,19 @@ object Library {
             .filter { seen.add(it.key) } // Skip files Android already listed, and duplicates.
         val collator = Collator.getInstance() // Sorts accents and case the way the user's language does.
         return (indexed + fromFolders).map { it.track }.sortedWith { a, b -> collator.compare(a.title, b.title) }
+    }
+
+    /**
+     * A single file another app asked to open. Only its name is known up front; ExoPlayer
+     * reads the title, artist and length from the file's own tags once it plays. Blocking.
+     */
+    fun single(context: Context, uri: Uri): Track {
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment ?: uri.toString()
+        return Track(uri, name.substringBeforeLast('.'), artist = null, durationMs = 0)
     }
 
     /** A file's name and size: enough to spot the same file reached two ways. */

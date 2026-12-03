@@ -26,6 +26,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Open with" for audio files from file managers and other apps. audio/* covers
+                 the audio/x-xm, audio/x-mod and audio/x-speex types too; some apps label Ogg and
+                 FLAC as application/ instead. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/x-ogg" />
+                <data android:mimeType="application/flac" />
+                <data android:mimeType="application/x-flac" />
+            </intent-filter>
         </activity>
 
         <!-- The notification, lock screen and Bluetooth controls reach the service through its

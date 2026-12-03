@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var askedForPermission = false
     private var permissionBlocked = false
     private var bottomInset = 0
+    private var pendingOpen: Uri? = null // A file from "Open with", until the service connects
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -57,6 +58,7 @@ class MainActivity : Activity() {
             this@MainActivity.service = service
             service.player.addListener(errorListener)
             nowPlaying.attach(service.player)
+            playPendingOpen()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -78,6 +80,8 @@ class MainActivity : Activity() {
         io = Executors.newSingleThreadExecutor()
         folders = FolderStore(this)
         askedForPermission = savedInstanceState?.getBoolean(STATE_ASKED) ?: false
+        // Not after a rotation or process restart: the file was already opened then.
+        if (savedInstanceState == null) pendingOpen = viewedUri(intent)
 
         list = findViewById(R.id.list)
         permission = findViewById(R.id.permission)
@@ -129,6 +133,32 @@ class MainActivity : Activity() {
             bottomInset = bars.bottom
             updateListPadding()
             WindowInsets.CONSUMED
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewedUri(intent)?.let {
+            pendingOpen = it
+            playPendingOpen()
+        }
+    }
+
+    private fun viewedUri(intent: Intent?): Uri? = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+
+    /**
+     * Plays the file from "Open with" on its own. Android lets this app read it for as long as
+     * the app's task lives; swiping the app away from Recents can end that, and playback of the
+     * file stops with an error then.
+     */
+    private fun playPendingOpen() {
+        val uri = pendingOpen ?: return
+        if (service == null) return
+        pendingOpen = null
+        io.execute {
+            val track = Library.single(this, uri)
+            runOnUiThread { if (!isDestroyed) this.service?.play(listOf(track), 0) }
         }
     }
 
