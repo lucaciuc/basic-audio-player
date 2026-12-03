@@ -32,4 +32,11 @@ object Features {
      * ui/PartDialog.kt, ui/PlaylistDialogs.kt, ui/DragReorder.kt.
      */
     const val PLAYLISTS = true
+
+    /**
+     * Volume sliders on the player card: Android's media volume, and the app's own volume
+     * per output device, which shows by itself below Android's lowest step.
+     * Files: the volume package, ui/VolumeControls.kt.
+     */
+    const val VOLUME = true
 }

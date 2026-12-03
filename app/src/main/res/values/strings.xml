@@ -125,4 +125,15 @@
     <string name="part_help">Times as 1:02.5 or 62.5. "Now" takes the playing position, when this song is playing. To loop several parts in a row, add each as its own entry and set their order.</string>
     <string name="part_bad_time">Not a time. Use 1:02.5 or 62.5</string>
     <string name="part_end_before_start">The end must come after the start</string>
+
+    <!-- Volume -->
+    <string name="volume_android_for">Android volume, %1$s</string>
+    <string name="volume_unknown_output">current output</string>
+    <string name="volume_step">Step %1$d of %2$d</string>
+    <string name="volume_app">App volume</string>
+    <string name="volume_app_short">App</string>
+    <string name="volume_hint_separate">"Disable absolute volume" is on in Developer options, so these headphones also have their own volume. Change it with their buttons.</string>
+
+    <!-- Info screen: volume -->
+    <string name="info_volume">Volume</string>
 </resources>

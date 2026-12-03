@@ -140,4 +140,76 @@
             android:id="@+id/queue"
             style="@style/Chip" />
     </LinearLayout>
+
+    <!-- Volume. The card is anchored at the bottom, so rows that appear above the Android
+         slider push the card's top up and leave the slider under the finger in place. -->
+    <TextView
+        android:id="@+id/volume_hint"
+        style="@style/Text.LabelSmall"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="8dp"
+        android:text="@string/volume_hint_separate"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/app_volume_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/Text.LabelMedium"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:text="@string/volume_app_short" />
+
+        <SeekBar
+            android:id="@+id/volume_app"
+            style="@style/Slider"
+            android:contentDescription="@string/volume_app" />
+
+        <TextView
+            android:id="@+id/volume_app_value"
+            style="@style/Text.LabelSmall"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end"
+            android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/volume_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/volume_icon"
+            android:layout_width="48dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_volume_up"
+            android:tint="@color/on_surface_variant" />
+
+        <SeekBar
+            android:id="@+id/volume_system"
+            style="@style/Slider" />
+
+        <TextView
+            android:id="@+id/volume_system_value"
+            style="@style/Text.LabelSmall"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end"
+            android:importantForAccessibility="no" />
+    </LinearLayout>
 </LinearLayout>

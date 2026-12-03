@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var card: View
     private lateinit var nowPlaying: NowPlayingCard
     private lateinit var repeatControls: RepeatControls
+    private lateinit var volumeControls: VolumeControls
     private lateinit var selection: ListSelection<String>
     private lateinit var folders: FolderStore
 
@@ -62,12 +64,14 @@ class MainActivity : Activity() {
             service.player.addListener(errorListener)
             nowPlaying.attach(service.player)
             repeatControls.attach(service)
+            volumeControls.attach(service)
             playPendingOpen()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             nowPlaying.detach()
             repeatControls.detach()
+            volumeControls.detach()
             service = null
         }
     }
@@ -82,6 +86,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        volumeControlStream = AudioManager.STREAM_MUSIC // Volume keys set the music volume here, even when paused
         io = Executors.newSingleThreadExecutor()
         folders = FolderStore(this)
         askedForPermission = savedInstanceState?.getBoolean(STATE_ASKED) ?: false
@@ -130,6 +135,7 @@ class MainActivity : Activity() {
         }
 
         nowPlaying = NowPlayingCard(card, io)
+        volumeControls = VolumeControls(card, io)
         repeatControls = RepeatControls(
             card,
             openQueue = { PlaylistDialogs.open(this, null) },
@@ -224,6 +230,7 @@ class MainActivity : Activity() {
         service?.player?.removeListener(errorListener)
         nowPlaying.detach()
         repeatControls.detach()
+        volumeControls.detach()
         unbindService(connection)
         service = null
         super.onStop()

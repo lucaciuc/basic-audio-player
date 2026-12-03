@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A thick rounded slider track, as in Android 16's volume panel: the filled part in the
+     accent color, the rest in a tonal color. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@android:id/background"
+        android:gravity="center_vertical|fill_horizontal"
+        android:height="16dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="8dp" />
+            <solid android:color="@color/secondary_container" />
+        </shape>
+    </item>
+    <item
+        android:id="@android:id/progress"
+        android:gravity="center_vertical|fill_horizontal"
+        android:height="16dp">
+        <scale
+            android:scaleGravity="start"
+            android:scaleWidth="100%">
+            <shape android:shape="rectangle">
+                <corners android:radius="8dp" />
+                <solid android:color="@color/primary" />
+            </shape>
+        </scale>
+    </item>
+</layer-list>

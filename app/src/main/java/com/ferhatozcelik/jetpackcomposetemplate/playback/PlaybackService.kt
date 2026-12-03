@@ -13,12 +13,14 @@ import android.util.Log
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.ferhatozcelik.jetpackcomposetemplate.Features
 import com.ferhatozcelik.jetpackcomposetemplate.library.Track
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.AbLoop
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.Entry
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueueItems
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueuePlan
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.RepeatController
+import com.ferhatozcelik.jetpackcomposetemplate.volume.AppVolume
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -46,6 +48,10 @@ class PlaybackService : Service() {
     lateinit var abLoop: AbLoop
         private set
 
+    /** The app's own volume per output device; null when [Features.VOLUME] is off. */
+    var appVolume: AppVolume? = null
+        private set
+
     /** What the queue plays, entry by entry (an entry played twice is two queue items). */
     var queue: List<Entry> = emptyList()
         private set
@@ -63,6 +69,7 @@ class PlaybackService : Service() {
             controls.update()
             updateForeground()
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) readFileTags()
+            if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) appVolume?.refresh()
         }
     }
 
@@ -81,6 +88,7 @@ class PlaybackService : Service() {
         player.addAnalyticsListener(OutputMonitor(this, player))
         repeat = RepeatController(this, player)
         abLoop = AbLoop(player, repeat)
+        if (Features.VOLUME) appVolume = AppVolume(this, player)
     }
 
     override fun onBind(intent: Intent): IBinder = LocalBinder()
@@ -124,6 +132,7 @@ class PlaybackService : Service() {
         player.removeListener(listener)
         tagReader.shutdownNow()
         offload.unregister()
+        appVolume?.release()
         controls.release()
         player.release()
         super.onDestroy()

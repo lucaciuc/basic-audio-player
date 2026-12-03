@@ -66,6 +66,14 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
   off. No adb needed.
 - **Open with**: other apps and file managers can open audio files in the player.
 - **Repeat, parts and playlists** (see below).
+- **Volume sliders** on the player card. The first is Android's media volume for the device
+  music plays on; with Bluetooth absolute volume (on by default) that is also the
+  headphones' volume, and it follows their buttons. Below Android's lowest step a second
+  slider appears: the app's own volume, 0 to −60 dB in 0.5 dB steps, kept per output device.
+  It goes away again once it is back at 0 dB, where the audio is untouched. Headphones'
+  own volume, when absolute volume is off, can't be seen or set by any app; if the app can
+  tell that "Disable absolute volume" is on in Developer options, the card says so. The info
+  screen shows what the app can find out about it.
 - **Pixel look**: Material You colors from the wallpaper, light and dark mode following the
   system, a wavy seek bar that flows while playing and flattens when paused, a play button
   that morphs from a circle into a rounded square, and grouped rounded list rows as in
@@ -101,7 +109,7 @@ stopping playback.
 ### Turning features off
 
 `Features.kt` has a switch for each part: repeat button, shuffle, A–B loop, selection in
-the library, playlists and the queue editor. Setting one to `false` hides its buttons and
+the library, playlists and the queue editor, and the volume sliders. Setting one to `false` hides its buttons and
 menus, and R8 leaves the code behind it out of the APK. To remove one for good, delete the
 files its comment names and the code behind each `if (Features.X)`. The `repeat` package
 underneath (entries, parts, repeat counting) is plain Kotlin with unit tests and no
@@ -134,6 +142,8 @@ Android views.
 | `ui/RepeatControls.kt`, `RepeatDialog.kt`, `ToggleChip.kt` | Shuffle, repeat, A–B and queue buttons on the player card. |
 | `ui/PlaylistActivity.kt`, `EntryAdapter.kt`, `PartDialog.kt`, `PlaylistDialogs.kt` | Playlist and queue editor, part dialog, playlist pickers. |
 | `ui/ListSelection.kt`, `DragReorder.kt`, `RowStyle.kt` | Ordered multi-select with its bar, drag to reorder, list row look. |
+| `volume/SystemVolume.kt`, `AppVolume.kt`, `VolumeMath.kt` | Android's media volume, the app's own volume per device, the dB scale. |
+| `volume/AbsoluteVolume.kt`, `ui/VolumeControls.kt` | Reading "Disable absolute volume"; the sliders on the player card. |
 
 `app/src/main/cpp/` holds the JNI bridge and one decoder class per library. CMake downloads
 the libraries' release tarballs (checked by SHA-256) and links them statically into one
