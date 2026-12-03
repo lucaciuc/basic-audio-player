@@ -16,12 +16,14 @@ object AudioText {
     fun hz(rate: Int): String = String.format(Locale.getDefault(), "%,d Hz", rate)
 
     fun input(format: Format): String {
-        val codec = if (format.sampleMimeType == MimeTypes.AUDIO_RAW) {
-            encoding(format.pcmEncoding)
+        val parts = mutableListOf<String>()
+        if (format.sampleMimeType == MimeTypes.AUDIO_RAW) {
+            parts += encoding(format.pcmEncoding)
         } else {
-            mime(format.sampleMimeType)
+            parts += mime(format.sampleMimeType)
+            // Lossless formats state their bit depth; lossy ones have none.
+            if (format.pcmEncoding != Format.NO_VALUE) parts += bits(format.pcmEncoding)
         }
-        val parts = mutableListOf(codec)
         if (format.sampleRate != Format.NO_VALUE) parts += hz(format.sampleRate)
         if (format.channelCount != Format.NO_VALUE) parts += channels(format.channelCount)
         return parts.joinToString(", ")
@@ -56,6 +58,14 @@ object AudioText {
         AudioFormat.ENCODING_AAC_XHE -> "xHE-AAC"
         AudioFormat.ENCODING_OPUS -> "Opus"
         else -> "encoding $encoding"
+    }
+
+    private fun bits(pcm: Int): String = when (pcm) {
+        C.ENCODING_PCM_8BIT -> "8-bit"
+        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> "16-bit"
+        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> "24-bit"
+        C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> "32-bit"
+        else -> encoding(pcm)
     }
 
     fun channels(count: Int): String = when (count) {

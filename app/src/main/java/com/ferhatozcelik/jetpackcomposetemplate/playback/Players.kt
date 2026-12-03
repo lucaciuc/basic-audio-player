@@ -23,16 +23,22 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  * - Float output, so 24-bit and 32-bit audio keeps its resolution instead of being cut to
  *   16-bit (16-bit files still play as 16-bit).
  * - Files that need a native decoder are routed through one (see [RoutingDataSourceFactory]).
+ * - The few FLAC files that still reach Android's decoders (FLAC inside Ogg, or without a
+ *   stated length) get the stock Android decoder instead of Samsung's, which garbles 24-bit
+ *   audio when asked for float output.
  * - Playback starts once a quarter second is buffered instead of a full second: files on the
  *   phone load far faster than they play.
  */
 @OptIn(UnstableApi::class)
 fun buildPlayer(context: Context): ExoPlayer {
+    val decoders = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+        orderDecoders(mimeType, MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)) { it.name }
+    }
     val renderers = RenderersFactory { handler, _, audioListener, _, _ ->
         val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(true).build()
         arrayOf(
             MediaCodecAudioRenderer(
-                context, MediaCodecSelector.DEFAULT, handler, audioListener, UsbRateMatchingAudioSink(context, sink),
+                context, decoders, handler, audioListener, UsbRateMatchingAudioSink(context, sink),
             ),
         )
     }
@@ -59,6 +65,14 @@ fun buildPlayer(context: Context): ExoPlayer {
         )
         .build()
 }
+
+/** Formats for which Android's own (AOSP, "c2.android.") decoder is put ahead of the vendor's. */
+private val PREFER_STOCK_DECODER = setOf(MimeTypes.AUDIO_FLAC)
+
+/** Orders decoder names the way the player tries them. Also used by the info screen. */
+fun <T> orderDecoders(mimeType: String, decoders: List<T>, name: (T) -> String): List<T> =
+    if (mimeType in PREFER_STOCK_DECODER) decoders.sortedBy { !name(it).startsWith("c2.android.") } else decoders
+
 
 /**
  * ExoPlayer reads the phone's decoder list once per process, right before the first song.

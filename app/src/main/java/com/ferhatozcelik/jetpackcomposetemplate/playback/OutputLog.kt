@@ -22,7 +22,7 @@ object OutputLog {
         val timeMs: Long,
         val title: String?,
         val input: String,
-        /** The Android decoder, or null when the audio chip decoded (offload) or none was needed (PCM). */
+        /** The decoder, or null when the audio chip decoded (offload) or none was needed (PCM). */
         val decoder: String?,
         val output: String,
         val offload: Boolean,
@@ -66,12 +66,18 @@ class OutputMonitor(context: Context, private val player: Player) : AnalyticsLis
     }
 
     override fun onAudioTrackInitialized(eventTime: EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+        // Files decoded in the app reach ExoPlayer as PCM; name the library that decoded them.
+        val native = player.currentMediaItem?.localConfiguration?.uri?.let(NativeRoutes::kindOf)
         OutputLog.add(
             OutputLog.Entry(
                 timeMs = System.currentTimeMillis(),
                 title = player.mediaMetadata.title?.toString(),
                 input = input?.let(AudioText::input) ?: "?",
-                decoder = if (audioTrackConfig.offload) null else decoder,
+                decoder = when {
+                    audioTrackConfig.offload -> null
+                    native != null -> "${native.library}, built into the app"
+                    else -> decoder
+                },
                 output = AudioText.output(audioTrackConfig.encoding, audioTrackConfig.sampleRate, audioTrackConfig.channelConfig),
                 offload = audioTrackConfig.offload,
                 screenOff = !power.isInteractive,

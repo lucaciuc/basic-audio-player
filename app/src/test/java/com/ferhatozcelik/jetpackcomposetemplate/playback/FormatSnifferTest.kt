@@ -31,20 +31,15 @@ class FormatSnifferTest {
     }
 
     @Test
-    fun flacWithinPlatformLimitsGoesToAndroid() {
-        assertNull(FormatSniffer.detect(source(flac(192_000, 24, 1000)), "a.flac"))
-        assertNull(FormatSniffer.detect(source(flac(44_100, 16, 1000)), "a.flac"))
+    fun everyFlacGoesToLibFlac() {
+        for ((rate, bits) in listOf(44_100 to 16, 48_000 to 24, 192_000 to 24, 384_000 to 24, 96_000 to 32, 768_000 to 32)) {
+            assertEquals("$bits/$rate", DecoderKind.FLAC, FormatSniffer.detect(source(flac(rate, bits, 1000)), "a.flac"))
+        }
     }
 
     @Test
-    fun hiResFlacGoesToLibFlac() {
-        assertEquals(DecoderKind.FLAC, FormatSniffer.detect(source(flac(768_000, 32, 1000)), "a.flac"))
-        assertEquals(DecoderKind.FLAC, FormatSniffer.detect(source(flac(384_000, 24, 1000)), "a.flac"))
-        assertEquals(DecoderKind.FLAC, FormatSniffer.detect(source(flac(96_000, 32, 1000)), "a.flac"))
-    }
-
-    @Test
-    fun hiResFlacWithoutLengthGoesToAndroid() {
+    fun flacWithoutLengthGoesToAndroid() {
+        assertNull(FormatSniffer.detect(source(flac(44_100, 16, 0)), "a.flac"))
         assertNull(FormatSniffer.detect(source(flac(768_000, 32, 0)), "a.flac"))
     }
 

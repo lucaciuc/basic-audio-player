@@ -12,6 +12,7 @@ import com.ferhatozcelik.jetpackcomposetemplate.R
 import com.ferhatozcelik.jetpackcomposetemplate.playback.AudioText
 import com.ferhatozcelik.jetpackcomposetemplate.playback.OutputLog
 import com.ferhatozcelik.jetpackcomposetemplate.playback.UsbRateMatchingAudioSink
+import com.ferhatozcelik.jetpackcomposetemplate.playback.orderDecoders
 import java.util.Date
 
 /**
@@ -104,11 +105,11 @@ class AudioReport(private val context: Context) {
         val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder && !it.isAlias }
         for (mime in DECODER_MIMES) {
-            val matching = codecs.filter { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+            val matching = orderDecoders(mime, codecs.filter { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }) { it.name }
             appendLine(AudioText.mime(mime) + ":")
             if (matching.isEmpty()) appendLine("  none")
             matching.forEachIndexed { i, info ->
-                appendLine("  ${info.name}${if (i == 0) " (used)" else ""}")
+                appendLine("  ${info.name}${if (i == 0) " (preferred)" else ""}")
                 appendLine("    ${kind(info)}, ${limits(info, mime)}")
             }
         }

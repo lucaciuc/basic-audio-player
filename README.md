@@ -19,15 +19,17 @@ media controls are the framework `MediaSession`.
 | --- | --- |
 | MP3, AAC, M4A | Android, or the audio chip with the screen off (if it supports the format) |
 | Opus (`.opus`, Ogg Opus) | Android |
-| Ogg Vorbis, Ogg FLAC | Android |
+| Ogg Vorbis, Ogg FLAC | Android (stock decoder for FLAC) |
 | WAV: 8/16/24/32-bit integer, 32/64-bit float, RF64, any rate | ExoPlayer reads it directly |
-| FLAC up to 24-bit / 192 kHz | Android |
-| FLAC above that (up to 32-bit / 768 kHz and beyond) | libFLAC 1.5.0 |
+| FLAC, any bit depth up to 32-bit and any rate (768 kHz and beyond) | libFLAC 1.5.0 |
 | Speex (`.spx`, or `.ogg` carrying Speex) | libspeex 1.2.1 + libogg 1.3.6 |
 | XM, MOD, S3M, IT, MPTM | libopenmpt 0.8.10, rendered at 48 kHz float stereo |
 
 The first bytes of each file decide (`FormatSniffer`). Formats Android already decodes
-well stay with Android. The native decoders present their output to ExoPlayer as a WAV
+well stay with Android. FLAC does not: Samsung's FLAC decoder garbles 24-bit files when
+asked for float output (they play too fast, too high and distorted), and Android's FLAC
+decoder is libFLAC in software anyway, so decoding it in the app costs nothing extra. Its
+tags and cover art are read by the app (`FlacTags`). The native decoders present their output to ExoPlayer as a WAV
 stream (`DecodedWavDataSource`), so buffering, seeking, gapless playback and the audio
 output are the same code path for every format. 64-bit float WAV and 32-bit FLAC reach the
 audio output as 32-bit float, which is what Android mixes in.
@@ -82,6 +84,7 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
 | `playback/FormatSniffer.kt` | Picks Android or a native decoder from the file header. |
 | `playback/RoutingDataSource.kt` | Sends each file to Android's reader or the native decoder. |
 | `playback/DecodedWavDataSource.kt`, `WavHeader.kt`, `NativeDecoder.kt` | Native decoder output as an RF64 WAV stream. |
+| `playback/FlacTags.kt` | Title, artist, album and cover art from FLAC files. |
 | `library/Library.kt`, `FolderStore.kt` | MediaStore query, added folders, sorting. |
 | `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
 | `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
@@ -94,8 +97,8 @@ the libraries' release tarballs (checked by SHA-256) and links them statically i
 ```mermaid
 graph TD
     F["File (MediaStore or added folder)"] --> R["RoutingDataSource"]
-    R -->|"MP3, AAC, Opus, Vorbis, WAV, FLAC <= 24/192"| X["ExoPlayer extractors"]
-    R -->|"hi-res FLAC, Speex, modules"| N["libFLAC / libspeex / libopenmpt"]
+    R -->|"MP3, AAC, Opus, Vorbis, WAV"| X["ExoPlayer extractors"]
+    R -->|"FLAC, Speex, modules"| N["libFLAC / libspeex / libopenmpt"]
     N -->|"PCM as RF64 WAV"| X
     X --> D["MediaCodec (Android or audio chip)"]
     D --> S["Audio sink: float, USB rate matching"]
