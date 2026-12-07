@@ -25,8 +25,14 @@ import com.ferhatozcelik.jetpackcomposetemplate.Features
 import com.ferhatozcelik.jetpackcomposetemplate.R
 import com.ferhatozcelik.jetpackcomposetemplate.library.FolderStore
 import com.ferhatozcelik.jetpackcomposetemplate.library.Library
+import com.ferhatozcelik.jetpackcomposetemplate.library.SortKey
+import com.ferhatozcelik.jetpackcomposetemplate.library.SortOrder
+import com.ferhatozcelik.jetpackcomposetemplate.library.Sorting
+import com.ferhatozcelik.jetpackcomposetemplate.library.TagCache
+import com.ferhatozcelik.jetpackcomposetemplate.library.TagScanner
 import com.ferhatozcelik.jetpackcomposetemplate.library.Track
 import com.ferhatozcelik.jetpackcomposetemplate.playback.PlaybackService
+import java.text.Collator
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -48,6 +54,11 @@ class MainActivity : Activity() {
     private lateinit var volumeControls: VolumeControls
     private lateinit var selection: ListSelection<String>
     private lateinit var folders: FolderStore
+    private lateinit var scanner: TagScanner
+
+    /** Read by the tag scanner's thread too. */
+    @Volatile
+    private var sortOrder = SortOrder()
 
     private var service: PlaybackService? = null
     private var tracks: List<Track>? = null
@@ -89,6 +100,8 @@ class MainActivity : Activity() {
         volumeControlStream = AudioManager.STREAM_MUSIC // Volume keys set the music volume here, even when paused
         io = Executors.newSingleThreadExecutor()
         folders = FolderStore(this)
+        scanner = TagScanner(this)
+        if (Features.SORTING) sortOrder = loadSortOrder()
         askedForPermission = savedInstanceState?.getBoolean(STATE_ASKED) ?: false
         // Not after a rotation or process restart: the file was already opened then.
         if (savedInstanceState == null) pendingOpen = viewedUri(intent)
@@ -105,9 +118,14 @@ class MainActivity : Activity() {
             visibility = if (Features.PLAYLISTS) View.VISIBLE else View.GONE
             setOnClickListener { PlaylistDialogs.showPlaylists(this@MainActivity) }
         }
+        header.findViewById<View>(R.id.sort).apply {
+            visibility = if (Features.SORTING) View.VISIBLE else View.GONE
+            setOnClickListener { SortDialog.show(this@MainActivity, sortOrder, ::setSortOrder) }
+        }
         header.findViewById<View>(R.id.info).setOnClickListener { startActivity(Intent(this, InfoActivity::class.java)) }
         list.addHeaderView(header, null, false)
         adapter = TrackAdapter(this)
+        if (Features.SORTING) adapter.sortKey = sortOrder.key
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ ->
             val all = tracks ?: return@setOnItemClickListener
@@ -132,6 +150,11 @@ class MainActivity : Activity() {
                     PlaylistDialogs.addToPlaylist(this, tracksFor(ids).map { it.toEntry() })
                 }
             }
+            if (Features.TRACK_DETAILS) {
+                selection.action(R.id.selection_info, enabledFor = { it == 1 }) { ids ->
+                    tracksFor(ids).firstOrNull()?.let { TrackDetails.show(this, it) }
+                }
+            }
         }
 
         nowPlaying = NowPlayingCard(card, io)
@@ -141,6 +164,7 @@ class MainActivity : Activity() {
             openQueue = { PlaylistDialogs.open(this, null) },
             addToPlaylist = { entry -> PlaylistDialogs.addToPlaylist(this, listOf(entry)) },
         )
+        if (Features.TRACK_DETAILS) nowPlaying.onDetails = ::showPlayingDetails
         nowPlaying.onChanged = { id ->
             adapter.currentId = id
             updateListPadding()
@@ -231,6 +255,7 @@ class MainActivity : Activity() {
         nowPlaying.detach()
         repeatControls.detach()
         volumeControls.detach()
+        scanner.cancel() // Carries on from where it stopped next time
         unbindService(connection)
         service = null
         super.onStop()
@@ -275,16 +300,69 @@ class MainActivity : Activity() {
         if (loading && !force) return
         loading = true
         io.execute {
-            val result = Library.load(this)
+            val cache = if (Features.FILE_TAGS) TagCache.load(this) else HashMap<String, TagCache.Item>()
+            val result = sorted(Library.load(this, cache))
             runOnUiThread {
                 loading = false
                 if (isDestroyed) return@runOnUiThread
-                tracks = result
-                adapter.tracks = result
-                selection.retain(result.map { it.id })
-                count.text = if (result.isEmpty()) getString(R.string.no_music)
-                else resources.getQuantityString(R.plurals.song_count, result.size, result.size)
+                showTracks(result)
+                if (Features.FILE_TAGS) scanner.start(result, cache, ::sorted) { updated -> if (!isDestroyed) showTracks(updated) }
             }
+        }
+    }
+
+    private fun showTracks(result: List<Track>) {
+        tracks = result
+        adapter.tracks = result
+        selection.retain(result.map { it.id })
+        updateCount()
+    }
+
+    private fun updateCount() {
+        val songs = tracks.orEmpty()
+        count.text = when {
+            songs.isEmpty() -> getString(R.string.no_music)
+            !Features.SORTING -> resources.getQuantityString(R.plurals.song_count, songs.size, songs.size)
+            else -> getString(
+                if (sortOrder.reversed) R.string.sorted_by_reversed else R.string.sorted_by,
+                resources.getQuantityString(R.plurals.song_count, songs.size, songs.size),
+                getString(SortDialog.label(sortOrder.key)),
+            )
+        }
+    }
+
+    /** [list] in the chosen order (by title when sorting is switched off). Any thread. */
+    private fun sorted(list: List<Track>): List<Track> =
+        list.sortedWith(Sorting.comparator(if (Features.SORTING) sortOrder else SortOrder(), Collator.getInstance()))
+
+    private fun setSortOrder(order: SortOrder) {
+        sortOrder = order
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(PREF_SORT, order.key.name)
+            .putBoolean(PREF_REVERSED, order.reversed)
+            .apply()
+        adapter.sortKey = order.key
+        updateCount()
+        val current = tracks ?: return
+        io.execute {
+            val result = sorted(current)
+            runOnUiThread { if (!isDestroyed) showTracks(result) }
+        }
+    }
+
+    private fun loadSortOrder(): SortOrder {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val key = SortKey.entries.firstOrNull { it.name == prefs.getString(PREF_SORT, null) } ?: SortKey.TITLE
+        return SortOrder(key, prefs.getBoolean(PREF_REVERSED, false))
+    }
+
+    /** The playing song's details: from the library, or read from the file if it isn't in it. */
+    private fun showPlayingDetails() {
+        val id = adapter.currentId ?: return
+        tracks?.firstOrNull { it.id == id }?.let { return TrackDetails.show(this, it) }
+        io.execute {
+            val track = Library.describe(this, Uri.parse(id))
+            runOnUiThread { if (!isDestroyed) TrackDetails.show(this, track) }
         }
     }
 
@@ -335,6 +413,9 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val PREFS = "library"
+        const val PREF_SORT = "sort"
+        const val PREF_REVERSED = "sort_reversed"
         const val AUDIO_PERMISSION = Manifest.permission.READ_MEDIA_AUDIO
         const val REQUEST_AUDIO = 1
         const val REQUEST_FOLDER = 2

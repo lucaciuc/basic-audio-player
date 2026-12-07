@@ -78,11 +78,14 @@ test, why things are the way they are, and what is still open.
 - Left out on purpose: equalizer and bass boost, colors from album art.
 - Media3 1.11.1, one audio renderer only, float output.
 
-## Status (3 December 2026)
+## Status (7 December 2026)
 
 - Branch `ccr-26ae1b6d-enbhl5` has the rewrite and every feature since. Not merged into
   `master`.
-- Built and unit-tested in CI but **not yet tried on the phone**: repeat with counts,
+- New since: tags read from files (`library/tags/`), sorting, song details, and a fix for
+  the player card's artwork showing as a plain square (the placeholder's tint stayed on).
+- Built and unit-tested in CI but **not yet tried on the phone**: reading tags from files,
+  sorting, song details, repeat with counts,
   parts, A–B loop, ordered selection and ranges, playlists, drag to reorder, the volume
   sliders, and the absolute-volume check (compare the info screen's Volume section with
   the developer option on and off).

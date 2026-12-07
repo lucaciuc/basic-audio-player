@@ -28,6 +28,7 @@ class ListSelection<K>(
     private val count: TextView = bar.findViewById(R.id.selection_count)
     private val range: View = bar.findViewById(R.id.selection_range)
     private var backRegistered = false
+    private val actions = mutableListOf<Pair<View, (Int) -> Boolean>>()
     private val back = OnBackInvokedCallback { clear() }
 
     init {
@@ -39,9 +40,12 @@ class ListSelection<K>(
         bar.visibility = View.GONE // Not update(): the caller is still being set up.
     }
 
-    /** Shows the bar button [viewId] and runs [run] with the picked keys, in pick order. */
-    fun action(viewId: Int, run: (List<K>) -> Unit) {
-        bar.findViewById<View>(viewId).apply {
+    /**
+     * Shows the bar button [viewId] and runs [run] with the picked keys, in pick order.
+     * [enabledFor] says, from the number picked, whether the button can be used.
+     */
+    fun action(viewId: Int, enabledFor: (Int) -> Boolean = { true }, run: (List<K>) -> Unit) {
+        val button = bar.findViewById<View>(viewId).apply {
             visibility = View.VISIBLE
             setOnClickListener {
                 val picked = selection.items
@@ -49,6 +53,7 @@ class ListSelection<K>(
                 run(picked)
             }
         }
+        actions += button to enabledFor
     }
 
     fun toggle(key: K) {
@@ -73,6 +78,10 @@ class ListSelection<K>(
         // A range runs from the first pick to the last, so it needs two.
         range.isEnabled = selection.size >= 2
         range.alpha = if (range.isEnabled) 1f else 0.38f
+        for ((button, enabledFor) in actions) {
+            button.isEnabled = enabledFor(selection.size)
+            button.alpha = if (button.isEnabled) 1f else 0.38f
+        }
         if (active != backRegistered) {
             val dispatcher = activity.onBackInvokedDispatcher
             if (active) dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)

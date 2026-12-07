@@ -136,4 +136,48 @@
 
     <!-- Info screen: volume -->
     <string name="info_volume">Volume</string>
+
+    <!-- Sorting -->
+    <string name="sort_by">Sort by</string>
+    <string name="sort_reverse">Reverse order</string>
+    <string name="sort_normal">Normal order</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_year">Year, newest first</string>
+    <string name="sort_genre">Genre</string>
+    <string name="sort_duration">Length, longest first</string>
+    <string name="sort_added">Date added, newest first</string>
+    <string name="sort_file_name">File name</string>
+    <string name="sort_folder">Folder</string>
+    <string name="sort_format">Format</string>
+    <string name="sort_quality">Quality (bit depth, sample rate), highest first</string>
+    <string name="sort_bitrate">Bitrate, highest first</string>
+    <string name="sort_size">File size, largest first</string>
+    <string name="sorted_by">%1$s · %2$s</string>
+    <string name="sorted_by_reversed">%1$s · %2$s, reversed</string>
+
+    <!-- Song details -->
+    <string name="song_details">Song details</string>
+    <string name="detail_title">Title</string>
+    <string name="detail_artist">Artist</string>
+    <string name="detail_album">Album</string>
+    <string name="detail_album_artist">Album artist</string>
+    <string name="detail_track">Track</string>
+    <string name="detail_disc">Disc</string>
+    <string name="detail_year">Year</string>
+    <string name="detail_genre">Genre</string>
+    <string name="detail_length">Length</string>
+    <string name="detail_format">Format</string>
+    <string name="detail_sample_rate">Sample rate</string>
+    <string name="detail_bits">Bit depth</string>
+    <string name="detail_channels">Channels</string>
+    <string name="detail_bitrate">Bitrate</string>
+    <string name="detail_size">File size</string>
+    <string name="detail_added">Added</string>
+    <string name="detail_file">File</string>
+    <string name="detail_folder">Folder</string>
+    <string name="channels_mono">Mono</string>
+    <string name="channels_stereo">Stereo</string>
+    <string name="channels_n">%d channels</string>
 </resources>

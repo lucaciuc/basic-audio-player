@@ -10,13 +10,14 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
 import com.ferhatozcelik.jetpackcomposetemplate.R
+import com.ferhatozcelik.jetpackcomposetemplate.library.SortKey
 import com.ferhatozcelik.jetpackcomposetemplate.library.Track
 
 /**
  * The song rows. The playing song is highlighted; while selecting, selected songs show the
  * order they were picked in.
  */
-class TrackAdapter(context: Context) : BaseAdapter() {
+class TrackAdapter(private val context: Context) : BaseAdapter() {
 
     var tracks: List<Track> = emptyList()
         set(value) {
@@ -25,6 +26,14 @@ class TrackAdapter(context: Context) : BaseAdapter() {
         }
 
     var currentId: String? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyDataSetChanged()
+        }
+
+    /** What the list is sorted by: the line under each title shows that value. Null: just the artist. */
+    var sortKey: SortKey? = null
         set(value) {
             if (value == field) return
             field = value
@@ -71,7 +80,7 @@ class TrackAdapter(context: Context) : BaseAdapter() {
         }
 
         holder.title.text = track.title
-        holder.artist.text = track.artist ?: unknownArtist
+        holder.artist.text = sortKey?.let { TrackText.detail(context, track, it, unknownArtist) } ?: track.artist ?: unknownArtist
         holder.duration.text = if (track.durationMs > 0) formatTime(track.durationMs) else ""
         holder.title.setTextColor(style.text(state))
         holder.artist.setTextColor(style.secondaryText(state))

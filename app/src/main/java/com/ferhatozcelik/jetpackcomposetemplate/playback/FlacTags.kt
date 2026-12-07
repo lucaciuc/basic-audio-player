@@ -1,5 +1,8 @@
 package com.ferhatozcelik.jetpackcomposetemplate.playback
 
+import com.ferhatozcelik.jetpackcomposetemplate.library.tags.TagValues
+import com.ferhatozcelik.jetpackcomposetemplate.library.tags.VorbisComments
+
 /**
  * Title, artist, album and cover art from a FLAC file's own metadata blocks.
  *
@@ -53,30 +56,9 @@ object FlacTags {
         return if (tags.title == null && tags.artist == null && tags.album == null && tags.picture == null) null else tags
     }
 
-    /** Vorbis comments: little-endian lengths, then "KEY=value" in UTF-8. Keys are case-insensitive. */
-    private fun parseComments(b: ByteArray): Map<String, String> {
-        val result = HashMap<String, String>()
-        var p = 0
-        fun int(): Int? = if (p + 4 > b.size) null else (b.u(p) or (b.u(p + 1) shl 8) or (b.u(p + 2) shl 16) or (b.u(p + 3) shl 24)).also { p += 4 }
-        val vendor = int() ?: return result
-        if (vendor < 0 || vendor > b.size - p) return result
-        p += vendor
-        val count = int() ?: return result
-        repeat(count) {
-            val length = int() ?: return result
-            if (length < 0 || length > b.size - p) return result
-            val text = String(b, p, length, Charsets.UTF_8)
-            p += length
-            val eq = text.indexOf('=')
-            if (eq > 0) {
-                val key = text.substring(0, eq).uppercase()
-                val value = text.substring(eq + 1).trim()
-                // Repeated keys (several artists) are joined, as most players show them.
-                if (value.isNotEmpty()) result[key] = result[key]?.let { "$it, $value" } ?: value
-            }
-        }
-        return result
-    }
+    /** Vorbis comments, with keys upper-cased and repeated keys joined. */
+    private fun parseComments(b: ByteArray): Map<String, String> =
+        TagValues().also { VorbisComments.parse(b, 0, it) }.map
 
     /** A PICTURE block: big-endian fields, then the image bytes. Returns its type and data. */
     private fun parsePicture(b: ByteArray): Pair<Int, ByteArray>? {

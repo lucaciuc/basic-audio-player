@@ -25,10 +25,13 @@
             android:tint="@color/on_primary_container" />
 
         <LinearLayout
+            android:id="@+id/track_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
             android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@string/song_details"
             android:orientation="vertical">
 
             <TextView

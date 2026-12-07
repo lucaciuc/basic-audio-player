@@ -39,4 +39,17 @@ object Features {
      * Files: the volume package, ui/VolumeControls.kt.
      */
     const val VOLUME = true
+
+    /**
+     * Read tags and stream details from the files themselves, for songs in added folders and
+     * songs Android's index has no artist or quality details for. Files: library/tags/,
+     * library/TagCache.kt, library/TagScanner.kt.
+     */
+    const val FILE_TAGS = true
+
+    /** The sort button in the library, and the sorted-by value under each song. File: ui/SortDialog.kt. */
+    const val SORTING = true
+
+    /** Song details: tap the player card's title, or select one song and tap ⓘ. File: ui/TrackDetails.kt. */
+    const val TRACK_DETAILS = true
 }

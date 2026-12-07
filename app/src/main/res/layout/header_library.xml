@@ -48,6 +48,15 @@
             android:layout_weight="1" />
 
         <ImageButton
+            android:id="@+id/sort"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/sort_by"
+            android:src="@drawable/ic_sort"
+            android:tint="@color/on_surface_variant" />
+
+        <ImageButton
             android:id="@+id/info"
             android:layout_width="48dp"
             android:layout_height="48dp"

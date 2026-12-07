@@ -41,9 +41,18 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
 
 ## Features
 
-- **Library**: every music file MediaStore knows about plus the added folders, with title,
-  artist and duration, sorted by title using the phone's language rules. Refreshed whenever
-  the app comes back to the foreground.
+- **Library**: every music file MediaStore knows about plus the added folders, refreshed
+  whenever the app comes back to the foreground. Tags (title, artist, album, album artist,
+  genre, year, track, disc) and stream details (format, sample rate, bit depth, bitrate,
+  length) come from Android's media index; where it has nothing (added folders: tracker
+  modules, Speex, anything Android didn't index) or lacks the artist or stream details, the
+  app reads the file itself: ID3v1/v2, Vorbis comments, MP4 tags, WAV INFO and module titles,
+  plus the stream headers. Each file is read once, in the background, and cached.
+- **Sorting** (the sort button): title, artist, album, year, genre, length, date added, file
+  name, folder, format, quality (bit depth and sample rate), bitrate or file size, either way
+  round. Songs missing the value go last; file names compare numbers by value. The line
+  under each title shows the value the list is sorted by.
+- **Song details**: tap the player card's title, or select one song and tap ⓘ.
 - **Background playback** in a foreground service while playing: media notification,
   lock screen, Bluetooth and headset buttons. Tapping the notification reopens the app.
   When paused the service leaves the foreground and Android may reclaim it.
@@ -109,7 +118,8 @@ stopping playback.
 ### Turning features off
 
 `Features.kt` has a switch for each part: repeat button, shuffle, A–B loop, selection in
-the library, playlists and the queue editor, and the volume sliders. Setting one to `false` hides its buttons and
+the library, playlists and the queue editor, the volume sliders, reading tags from files,
+sorting, and song details. Setting one to `false` hides its buttons and
 menus, and R8 leaves the code behind it out of the APK. To remove one for good, delete the
 files its comment names and the code behind each `if (Features.X)`. The `repeat` package
 underneath (entries, parts, repeat counting) is plain Kotlin with unit tests and no
@@ -130,7 +140,10 @@ Android views.
 | `playback/RoutingDataSource.kt` | Sends each file to Android's reader or the native decoder. |
 | `playback/DecodedWavDataSource.kt`, `WavHeader.kt`, `NativeDecoder.kt` | Native decoder output as an RF64 WAV stream. |
 | `playback/FlacTags.kt` | Title, artist, album and cover art from FLAC files. |
-| `library/Library.kt`, `FolderStore.kt` | MediaStore query, added folders, sorting. |
+| `library/Library.kt`, `FolderStore.kt` | MediaStore query and added folders. |
+| `library/tags/` | Reading tags and stream details from MP3, AAC, M4A, FLAC, Ogg, WAV and module files. |
+| `library/TagScanner.kt`, `TagCache.kt`, `Sorting.kt` | Background file reading, its cache, sort orders. |
+| `ui/SortDialog.kt`, `TrackDetails.kt`, `TrackText.kt` | Sort picker, song details, details as text. |
 | `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
 | `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
 | `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |

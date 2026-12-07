@@ -1,5 +1,6 @@
 package com.ferhatozcelik.jetpackcomposetemplate.ui
 
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Outline
 import android.os.Handler
@@ -25,6 +26,9 @@ class NowPlayingCard(private val root: View, private val background: Executor) {
 
     /** Called when the playing song changes (its track id, the file's URI) or the card shows or hides. */
     var onChanged: ((currentId: String?) -> Unit)? = null
+
+    /** Called when the artwork or the title is tapped (to show the song's details). */
+    var onDetails: (() -> Unit)? = null
 
     private val artwork: ImageView = root.findViewById(R.id.artwork)
     private val title: TextView = root.findViewById(R.id.title)
@@ -53,6 +57,9 @@ class NowPlayingCard(private val root: View, private val background: Executor) {
             override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius)
         }
         playPause.setOnClickListener { Util.handlePlayPauseButtonAction(player) }
+        val details = View.OnClickListener { onDetails?.invoke() }
+        artwork.setOnClickListener(details)
+        root.findViewById<View>(R.id.track_text).setOnClickListener(details)
         root.findViewById<View>(R.id.previous).setOnClickListener { player?.seekToPrevious() }
         root.findViewById<View>(R.id.next).setOnClickListener { player?.seekToNext() }
         seekBar.positionProvider = { player?.currentPosition ?: 0L }
@@ -121,6 +128,7 @@ class NowPlayingCard(private val root: View, private val background: Executor) {
     private fun showBitmap(bitmap: Bitmap?) {
         if (bitmap == null) return showPlaceholder()
         artwork.setImageBitmap(bitmap)
+        artwork.imageTintList = null // The placeholder's tint would paint over the whole picture
         artwork.scaleType = ImageView.ScaleType.CENTER_CROP
         artwork.setPadding(0, 0, 0, 0)
         artwork.background = null
@@ -129,6 +137,7 @@ class NowPlayingCard(private val root: View, private val background: Executor) {
     private fun showPlaceholder() {
         val padding = (16 * root.resources.displayMetrics.density).toInt()
         artwork.setImageResource(R.drawable.ic_music_note)
+        artwork.imageTintList = ColorStateList.valueOf(root.context.getColor(R.color.on_primary_container))
         artwork.scaleType = ImageView.ScaleType.FIT_CENTER
         artwork.setPadding(padding, padding, padding, padding)
         artwork.setBackgroundColor(root.context.getColor(R.color.primary_container))
