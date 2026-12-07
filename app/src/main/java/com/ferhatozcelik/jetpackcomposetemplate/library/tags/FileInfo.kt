@@ -67,7 +67,10 @@ internal object TagNumbers {
     }
 
     /** The number in "3", "3/12" or "03"; 0 if none. */
-    fun first(text: String?): Int = LEADING.find(text ?: return 0)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    fun first(text: String?): Int {
+        if (text == null) return 0
+        return LEADING.find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    }
 }
 
 /** ID3 genres, which may be stored as numbers: "17", "(17)" or "(17)Rock" all mean Rock. */
