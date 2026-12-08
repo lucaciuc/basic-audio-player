@@ -194,7 +194,7 @@
         <item quantity="one">Edit song</item>
         <item quantity="other">Edit %d songs</item>
     </plurals>
-    <string name="edit_summary_many">Fields left empty keep each song's own value. Labels shown are the ones all of them have; labels you add go on every song.</string>
+    <string name="edit_summary_many">Fields left empty keep each song\'s own value. Labels shown are the ones all of them have; labels you add go on every song.</string>
     <string name="edit_mixed">Different on each song</string>
     <string name="detail_labels">Labels</string>
     <string name="edit_labels_hint">workout, calm, car</string>
@@ -211,16 +211,16 @@
         <item quantity="other">Wrote the tags into %d files.</item>
     </plurals>
     <plurals name="tags_unsupported">
-        <item quantity="one">%d file is in a format the app can't write yet; its changes stay in the app.</item>
-        <item quantity="other">%d files are in formats the app can't write yet; their changes stay in the app.</item>
+        <item quantity="one">%d file is in a format the app can\'t write yet; its changes stay in the app.</item>
+        <item quantity="other">%d files are in formats the app can\'t write yet; their changes stay in the app.</item>
     </plurals>
     <plurals name="tags_no_access">
-        <item quantity="one">%d file couldn't be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
-        <item quantity="other">%d files couldn't be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
+        <item quantity="one">%d file couldn\'t be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
+        <item quantity="other">%d files couldn\'t be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
     </plurals>
     <plurals name="tags_failed">
-        <item quantity="one">%d file wasn't written: the check after writing failed, so the original was put back.</item>
-        <item quantity="other">%d files weren't written: the check after writing failed, so the originals were put back.</item>
+        <item quantity="one">%d file wasn\'t written: the check after writing failed, so the original was put back.</item>
+        <item quantity="other">%d files weren\'t written: the check after writing failed, so the originals were put back.</item>
     </plurals>
-    <string name="write_denied">Android wasn't allowed to change the files; the changes stay in the app.</string>
+    <string name="write_denied">Android wasn\'t allowed to change the files; the changes stay in the app.</string>
 </resources>
