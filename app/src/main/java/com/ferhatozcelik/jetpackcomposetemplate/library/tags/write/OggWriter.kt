@@ -70,7 +70,7 @@ internal object OggWriter {
                 val lastOnPage = s == pg.segments - 1
                 if (packets.size == 1) {
                     count = headerCount(packets[0]) ?: return null
-                    firstPageClean = pg === first && lastOnPage
+                    firstPageClean = pg.offset == 0L && lastOnPage
                 }
                 if (packets.size == count) {
                     if (!lastOnPage) return null // Audio starting on the last header page: not handled
