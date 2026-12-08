@@ -140,7 +140,7 @@ internal object OggWriter {
     private fun comments(kind: Kind, old: ByteArray, text: Map<String, String?>): ByteArray? = when (kind) {
         Kind.VORBIS -> {
             if (old.size < 7 || old.u8(0) != 3 || !old.hasAt(1, "vorbis")) null
-            else CommentEditor.edit(old, 7, text)?.let { old.copyOf(7) + it.comments + it.rest.ifEmpty { byteArrayOf(1) } }
+            else CommentEditor.edit(old, 7, text)?.let { old.copyOf(7) + it.comments + (if (it.rest.isEmpty()) byteArrayOf(1) else it.rest) }
         }
         Kind.OPUS -> {
             if (!old.hasAt(0, "OpusTags")) null
