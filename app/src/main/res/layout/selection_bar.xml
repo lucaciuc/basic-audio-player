@@ -47,12 +47,12 @@
         android:visibility="gone" />
 
     <ImageButton
-        android:id="@+id/selection_info"
+        android:id="@+id/selection_more"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/song_details"
-        android:src="@drawable/ic_info"
+        android:contentDescription="@string/more_options"
+        android:src="@drawable/ic_more_vert"
         android:tint="@color/on_surface"
         android:visibility="gone" />
 

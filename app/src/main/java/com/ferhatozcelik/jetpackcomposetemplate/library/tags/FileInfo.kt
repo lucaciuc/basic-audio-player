@@ -89,6 +89,9 @@ internal object Genres {
 
     private fun byNumber(n: Int): String? = NAMES.getOrNull(n)
 
+    /** The ID3v1 number of a genre name, or null if it has none. */
+    fun number(name: String): Int? = NAMES.indexOfFirst { it.equals(name.trim(), ignoreCase = true) }.takeIf { it >= 0 }
+
     private val NAMES = listOf(
         "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal",
         "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial",

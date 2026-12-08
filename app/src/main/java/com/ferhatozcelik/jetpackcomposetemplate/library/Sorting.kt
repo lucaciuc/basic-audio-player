@@ -21,6 +21,9 @@ interface SongFields {
     val addedSec: Long
     val fileName: String
     val folder: String
+
+    /** The listener's own labels for the song (see [SongEdit]). */
+    val labels: List<String>
 }
 
 enum class SortKey { TITLE, ARTIST, ALBUM, YEAR, GENRE, DURATION, DATE_ADDED, FILE_NAME, FOLDER, FORMAT, QUALITY, BITRATE, SIZE }

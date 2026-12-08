@@ -26,6 +26,7 @@ class SortingTest {
         override val addedSec: Long = 0,
         override val fileName: String = "",
         override val folder: String = "",
+        override val labels: List<String> = emptyList(),
     ) : SongFields
 
     private val collator = Collator.getInstance(Locale.ENGLISH)

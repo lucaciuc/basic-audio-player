@@ -12,7 +12,8 @@ import com.ferhatozcelik.jetpackcomposetemplate.library.Track
 /** Everything known about one song, from its tags, its stream and its file. Values can be copied. */
 object TrackDetails {
 
-    fun show(context: Context, t: Track) {
+    /** [onEdit]: shows an Edit button that calls it. */
+    fun show(context: Context, t: Track, onEdit: (() -> Unit)? = null) {
         val rows = listOfNotNull(
             row(R.string.detail_title, t.title.ifEmpty { null }),
             row(R.string.detail_artist, t.artist),
@@ -32,6 +33,7 @@ object TrackDetails {
             row(R.string.detail_added, t.addedSec.takeIf { it > 0 }?.let(TrackText::date)),
             row(R.string.detail_file, t.fileName.ifEmpty { null }),
             row(R.string.detail_folder, t.folder.ifEmpty { null }),
+            row(R.string.detail_labels, t.labels.joinToString(", ").ifEmpty { null }),
         )
         val density = context.resources.displayMetrics.density
         val list = LinearLayout(context).apply {
@@ -54,11 +56,12 @@ object TrackDetails {
                 },
             )
         }
-        AlertDialog.Builder(context)
+        val builder = AlertDialog.Builder(context)
             .setTitle(R.string.song_details)
             .setView(ScrollView(context).apply { addView(list) })
             .setPositiveButton(R.string.close, null)
-            .show()
+        if (onEdit != null) builder.setNeutralButton(R.string.edit) { _, _ -> onEdit() }
+        builder.show()
     }
 
     private fun row(label: Int, value: String?): Pair<Int, String>? = value?.let { label to it }

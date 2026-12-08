@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -24,6 +25,12 @@ import com.ferhatozcelik.jetpackcomposetemplate.ui.MainActivity
 import java.util.concurrent.Executors
 
 /**
+ * A button of the app's own in the system media controls, after previous, play and next.
+ * [label] and [icon] are read each time the controls are updated, so they can show a state.
+ */
+class SessionButton(val action: String, val label: () -> String, val icon: () -> Int, val onPress: () -> Unit)
+
+/**
  * The system's media controls: the notification, the lock screen and Bluetooth or headset
  * buttons. Built directly on Android's MediaSession, which is all a single-process player
  * needs. The session's state is only updated when something changes (play, pause, seek,
@@ -35,6 +42,7 @@ class SystemMediaControls(
     private val player: Player,
     private val beforeSeek: () -> Unit,
     stopIntent: Intent,
+    private val buttons: List<SessionButton> = emptyList(),
 ) {
     private val notifications = service.getSystemService(NotificationManager::class.java)
     private val session = MediaSession(service, "BasicAudioPlayer")
@@ -81,6 +89,11 @@ class SystemMediaControls(
 
             override fun onStop() {
                 stop.send()
+            }
+
+            override fun onCustomAction(action: String, extras: Bundle?) {
+                buttons.firstOrNull { it.action == action }?.onPress?.invoke()
+                update()
             }
         })
     }
@@ -136,7 +149,11 @@ class SystemMediaControls(
             player.playbackState == Player.STATE_ENDED -> PlaybackState.STATE_STOPPED
             else -> PlaybackState.STATE_PAUSED
         }
-        return PlaybackState.Builder()
+        val builder = PlaybackState.Builder()
+        for (button in buttons) {
+            builder.addCustomAction(PlaybackState.CustomAction.Builder(button.action, button.label(), button.icon()).build())
+        }
+        return builder
             .setActions(ACTIONS)
             .setState(state, player.currentPosition, if (player.isPlaying) 1f else 0f, SystemClock.elapsedRealtime())
             .setErrorMessage(player.playerError?.localizedMessage)

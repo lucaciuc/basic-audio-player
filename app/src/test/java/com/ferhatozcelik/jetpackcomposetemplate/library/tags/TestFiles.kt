@@ -90,3 +90,15 @@ internal fun id3Tag(version: Int, vararg frames: ByteArray, padding: Int = 16) =
     u8((n shr 21) and 0x7F); u8((n shr 14) and 0x7F); u8((n shr 7) and 0x7F); u8(n and 0x7F)
     bytes(body)
 }
+
+/** Two MPEG-1 Layer III frames, 128 kbps, 44.1 kHz, joint stereo; the first can carry a Xing header. */
+internal fun mp3Frames(xingFrames: Long? = null): ByteArray {
+    val frameLength = 144 * 128_000 / 44_100 // 417
+    val first = bin {
+        u8(0xFF); u8(0xFB); u8(0x90); u8(0x64)
+        zeros(32) // Side information
+        if (xingFrames != null) { ascii("Xing"); be32(1); be32(xingFrames) }
+    }
+    val audio = ByteArray(frameLength - first.size) { (it * 7).toByte() } // Not all zeros, so a moved byte shows
+    return first + audio + bin { u8(0xFF); u8(0xFB); u8(0x90); u8(0x64) } + ByteArray(frameLength - 4) { (it * 13).toByte() }
+}

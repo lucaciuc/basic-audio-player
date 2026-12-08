@@ -180,4 +180,47 @@
     <string name="channels_mono">Mono</string>
     <string name="channels_stereo">Stereo</string>
     <string name="channels_n">%d channels</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search songs, artists, albums, labels</string>
+    <string name="search_close">Close search</string>
+    <string name="search_count">%1$d of %2$s</string>
+
+    <!-- Editing tags and labels -->
+    <string name="edit_tags">Edit tags and labels…</string>
+    <string name="edit_labels_only">Labels…</string>
+    <string name="edit">Edit</string>
+    <plurals name="edit_title">
+        <item quantity="one">Edit song</item>
+        <item quantity="other">Edit %d songs</item>
+    </plurals>
+    <string name="edit_summary_many">Fields left empty keep each song's own value. Labels shown are the ones all of them have; labels you add go on every song.</string>
+    <string name="edit_mixed">Different on each song</string>
+    <string name="detail_labels">Labels</string>
+    <string name="edit_labels_hint">workout, calm, car</string>
+    <string name="edit_bad_number">Not a number</string>
+    <string name="edit_undo">Undo my changes</string>
+    <string name="edit_write">Also write into the file</string>
+    <string name="edit_write_note">MP3 and FLAC files for now; other formats keep the change in the app. Android asks before the app may change a file. The app checks each file after writing and puts the original back if anything is off. Labels stay in the app.</string>
+    <plurals name="writing_tags">
+        <item quantity="one">Writing into %d file…</item>
+        <item quantity="other">Writing into %d files…</item>
+    </plurals>
+    <plurals name="tags_written">
+        <item quantity="one">Wrote the tags into %d file.</item>
+        <item quantity="other">Wrote the tags into %d files.</item>
+    </plurals>
+    <plurals name="tags_unsupported">
+        <item quantity="one">%d file is in a format the app can't write yet; its changes stay in the app.</item>
+        <item quantity="other">%d files are in formats the app can't write yet; their changes stay in the app.</item>
+    </plurals>
+    <plurals name="tags_no_access">
+        <item quantity="one">%d file couldn't be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
+        <item quantity="other">%d files couldn't be opened for writing (for an added folder, remove it and add it again to allow writing).</item>
+    </plurals>
+    <plurals name="tags_failed">
+        <item quantity="one">%d file wasn't written: the check after writing failed, so the original was put back.</item>
+        <item quantity="other">%d files weren't written: the check after writing failed, so the originals were put back.</item>
+    </plurals>
+    <string name="write_denied">Android wasn't allowed to change the files; the changes stay in the app.</string>
 </resources>

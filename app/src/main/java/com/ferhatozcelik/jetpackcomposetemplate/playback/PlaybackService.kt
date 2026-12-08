@@ -14,12 +14,15 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.ferhatozcelik.jetpackcomposetemplate.Features
+import com.ferhatozcelik.jetpackcomposetemplate.library.SongEdits
 import com.ferhatozcelik.jetpackcomposetemplate.library.Track
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.AbLoop
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.Entry
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueueItems
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.QueuePlan
 import com.ferhatozcelik.jetpackcomposetemplate.repeat.RepeatController
+import com.ferhatozcelik.jetpackcomposetemplate.repeat.RepeatPolicy
+import com.ferhatozcelik.jetpackcomposetemplate.R
 import com.ferhatozcelik.jetpackcomposetemplate.volume.AppVolume
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -83,10 +86,21 @@ class PlaybackService : Service() {
             this, player,
             beforeSeek = offload::disableForSeek,
             stopIntent = Intent(this, PlaybackService::class.java).setAction(ACTION_STOP),
+            buttons = if (Features.NOTIFICATION_REPEAT) listOf(repeatButton()) else emptyList(),
         )
         player.addListener(listener)
         player.addAnalyticsListener(OutputMonitor(this, player))
         repeat = RepeatController(this, player)
+        if (Features.NOTIFICATION_REPEAT) {
+            var shown = repeat.policy.mode
+            repeat.addListener {
+                // The repeat button in the notification follows changes made in the app.
+                if (repeat.policy.mode != shown && controls.hasMedia) {
+                    shown = repeat.policy.mode
+                    controls.update()
+                }
+            }
+        }
         abLoop = AbLoop(player, repeat)
         if (Features.VOLUME) appVolume = AppVolume(this, player)
     }
@@ -187,22 +201,49 @@ class PlaybackService : Service() {
         }
     }
 
-    /** Puts the tags into every queue item that plays this file (a song can be there often). */
+    /**
+     * Puts the tags into every queue item that plays this file (a song can be there often).
+     * Fields the listener edited in the app keep the edit.
+     */
     private fun applyTags(uri: Uri, tags: FlacTags.Tags) {
+        val edit = if (Features.EDIT_TAGS) SongEdits.get(this, uri.toString()) else null
         for (index in 0 until player.mediaItemCount) {
             val item = player.getMediaItemAt(index)
             if (item.localConfiguration?.uri != uri) continue
             val metadata = item.mediaMetadata.buildUpon().apply {
-                tags.title?.let { setTitle(it) }
-                tags.artist?.let { setArtist(it) }
-                tags.album?.let { setAlbumTitle(it) }
+                if (edit?.title == null) tags.title?.let { setTitle(it) }
+                if (edit?.artist == null) tags.artist?.let { setArtist(it) }
+                if (edit?.album == null) tags.album?.let { setAlbumTitle(it) }
                 tags.picture?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
             }.build()
             player.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
         }
     }
 
+    /** Repeat in the notification and on the lock screen: off, then the whole queue, then each song. */
+    private fun repeatButton() = SessionButton(
+        action = ACTION_REPEAT,
+        label = {
+            getString(
+                when (repeat.policy.mode) {
+                    RepeatPolicy.Mode.OFF -> R.string.repeat_off
+                    RepeatPolicy.Mode.ALL -> R.string.repeat_all
+                    RepeatPolicy.Mode.ONE -> R.string.repeat_one
+                },
+            )
+        },
+        icon = {
+            when (repeat.policy.mode) {
+                RepeatPolicy.Mode.OFF -> R.drawable.ic_repeat_off
+                RepeatPolicy.Mode.ALL -> R.drawable.ic_repeat
+                RepeatPolicy.Mode.ONE -> R.drawable.ic_repeat_one
+            }
+        },
+        onPress = { repeat.cycle() },
+    )
+
     private companion object {
+        const val ACTION_REPEAT = "repeat"
         const val TAG = "PlaybackService"
         const val ACTION_STOP = "com.ferhatozcelik.jetpackcomposetemplate.STOP"
     }

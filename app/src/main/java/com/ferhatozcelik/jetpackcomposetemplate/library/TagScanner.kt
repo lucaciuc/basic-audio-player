@@ -24,14 +24,14 @@ class TagScanner(context: Context) {
 
     /**
      * @param cache what [TagCache.load] returned for this library load; the scanner adds to it.
-     * @param sorted puts a list in the current sort order (called on the scanner's thread).
-     * @param onUpdate gets the updated library on the main thread.
+     * @param present turns the library into what is shown: edits applied, sorted (called on the scanner's thread).
+     * @param onUpdate gets, on the main thread, the library with the file tags read so far, and it as shown.
      */
     fun start(
         tracks: List<Track>,
         cache: HashMap<String, TagCache.Item>,
-        sorted: (List<Track>) -> List<Track>,
-        onUpdate: (List<Track>) -> Unit,
+        present: (List<Track>) -> List<Track>,
+        onUpdate: (unedited: List<Track>, shown: List<Track>) -> Unit,
     ) {
         val run = ++generation
         val pending = tracks.filter { t -> Library.needsFile(t) && cache[t.id]?.matches(t) != true }
@@ -47,11 +47,11 @@ class TagScanner(context: Context) {
                 val now = SystemClock.uptimeMillis()
                 if (now - lastUpdate > UPDATE_MS && n < pending.size - 1) {
                     lastUpdate = now
-                    post(run, sorted(Library.applyCache(tracks, cache)), onUpdate)
+                    post(run, Library.applyCache(tracks, cache), present, onUpdate)
                 }
             }
             TagCache.save(app, cache, tracks.mapTo(HashSet()) { it.id })
-            if (run == generation) post(run, sorted(Library.applyCache(tracks, cache)), onUpdate)
+            if (run == generation) post(run, Library.applyCache(tracks, cache), present, onUpdate)
         }
     }
 
@@ -59,8 +59,14 @@ class TagScanner(context: Context) {
         generation++
     }
 
-    private fun post(run: Int, list: List<Track>, onUpdate: (List<Track>) -> Unit) {
-        main.post { if (run == generation) onUpdate(list) }
+    private fun post(
+        run: Int,
+        unedited: List<Track>,
+        present: (List<Track>) -> List<Track>,
+        onUpdate: (List<Track>, List<Track>) -> Unit,
+    ) {
+        val shown = present(unedited)
+        main.post { if (run == generation) onUpdate(unedited, shown) }
     }
 
     private companion object {

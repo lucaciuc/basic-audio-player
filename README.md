@@ -52,7 +52,21 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
   name, folder, format, quality (bit depth and sample rate), bitrate or file size, either way
   round. Songs missing the value go last; file names compare numbers by value. The line
   under each title shows the value the list is sorted by.
-- **Song details**: tap the player card's title, or select one song and tap ⓘ.
+- **Song details**: tap the player card's title, or select a song and pick it from ⋮.
+- **Search**: the search field at the top of the library finds songs by any word in the
+  title, artist, album, genre, year, file name, format or labels, ignoring case and accents.
+  Words can be tied to a field: `artist:karol`, `album:"night drive"`, `year:2019`,
+  `genre:rock`, `format:flac`, `folder:mods`, and `#workout` (or `label:workout`). With
+  nothing typed, the labels in use show as chips. Playing from the results plays the results.
+- **Editing tags and labels**: select songs, then ⋮ › Edit tags and labels. Title, artist,
+  album, album artist, genre, year, track and disc, for one song or many at once (fields left
+  empty keep each song's value), plus your own labels. Edits are kept by the app and shown
+  everywhere in it, the notification included. "Also write into the file" puts the tag fields
+  into MP3 and FLAC files too (after Android asks you): the app backs the file up, writes,
+  reads it back to check the tags and that the audio is byte for byte the same, and puts the
+  original back otherwise. Labels stay in the app.
+- **Repeat in the notification**: the media controls in the notification and on the lock
+  screen get a repeat button (off, all, each song).
 - **Background playback** in a foreground service while playing: media notification,
   lock screen, Bluetooth and headset buttons. Tapping the notification reopens the app.
   When paused the service leaves the foreground and Android may reclaim it.
@@ -119,7 +133,8 @@ stopping playback.
 
 `Features.kt` has a switch for each part: repeat button, shuffle, A–B loop, selection in
 the library, playlists and the queue editor, the volume sliders, reading tags from files,
-sorting, and song details. Setting one to `false` hides its buttons and
+sorting, song details, search, editing tags, labels, writing tags into files, and the
+notification's repeat button. Setting one to `false` hides its buttons and
 menus, and R8 leaves the code behind it out of the APK. To remove one for good, delete the
 files its comment names and the code behind each `if (Features.X)`. The `repeat` package
 underneath (entries, parts, repeat counting) is plain Kotlin with unit tests and no
@@ -144,6 +159,9 @@ Android views.
 | `library/tags/` | Reading tags and stream details from MP3, AAC, M4A, FLAC, Ogg, WAV and module files. |
 | `library/TagScanner.kt`, `TagCache.kt`, `Sorting.kt` | Background file reading, its cache, sort orders. |
 | `ui/SortDialog.kt`, `TrackDetails.kt`, `TrackText.kt` | Sort picker, song details, details as text. |
+| `library/Search.kt`, `ui/SearchBar.kt` | Search queries and matching; the search bar. |
+| `library/SongEdits.kt`, `ui/EditTagsDialog.kt` | Edits and labels kept by the app; the edit dialog. |
+| `library/tags/write/`, `library/FileTagWriter.kt` | Writing tags into MP3 and FLAC files, with backup and check. |
 | `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
 | `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
 | `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |

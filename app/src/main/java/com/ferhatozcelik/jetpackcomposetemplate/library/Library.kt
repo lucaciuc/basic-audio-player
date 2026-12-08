@@ -45,6 +45,7 @@ data class Track(
     val modified: Long = 0,
     override val fileName: String = "",
     override val folder: String = "",
+    override val labels: List<String> = emptyList(),
 ) : SongFields {
     val id: String get() = uri.toString()
 
@@ -53,6 +54,21 @@ data class Track(
 
     /** The whole song, once, as a queue or playlist entry. */
     fun toEntry(): Entry = Entry.of(id, title, artist)
+
+    /** This track as the listener edited it in the app. */
+    fun withEdit(e: SongEdit): Track = copy(
+        title = if (e.title == null) title else e.title.ifEmpty { fileName.substringBeforeLast('.').ifEmpty { title } },
+        artist = edited(e.artist, artist),
+        album = edited(e.album, album),
+        albumArtist = edited(e.albumArtist, albumArtist),
+        genre = edited(e.genre, genre),
+        year = e.year ?: year,
+        trackNumber = e.track ?: trackNumber,
+        discNumber = e.disc ?: discNumber,
+        labels = e.labels,
+    )
+
+    private fun edited(edit: String?, current: String?): String? = if (edit == null) current else edit.ifEmpty { null }
 
     /** This track with what the file itself says filled in; the file's tags win over the index's. */
     fun withFile(info: FileInfo): Track = copy(

@@ -11,7 +11,9 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.MediaStore
 import android.provider.Settings
+import android.widget.PopupMenu
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
@@ -24,7 +26,12 @@ import androidx.media3.common.Player
 import com.ferhatozcelik.jetpackcomposetemplate.Features
 import com.ferhatozcelik.jetpackcomposetemplate.R
 import com.ferhatozcelik.jetpackcomposetemplate.library.FolderStore
+import com.ferhatozcelik.jetpackcomposetemplate.library.FileTagWriter
 import com.ferhatozcelik.jetpackcomposetemplate.library.Library
+import com.ferhatozcelik.jetpackcomposetemplate.library.Search
+import com.ferhatozcelik.jetpackcomposetemplate.library.SongEdits
+import com.ferhatozcelik.jetpackcomposetemplate.library.tags.write.TagChanges
+import com.ferhatozcelik.jetpackcomposetemplate.library.tags.write.TagWriter
 import com.ferhatozcelik.jetpackcomposetemplate.library.SortKey
 import com.ferhatozcelik.jetpackcomposetemplate.library.SortOrder
 import com.ferhatozcelik.jetpackcomposetemplate.library.Sorting
@@ -55,13 +62,26 @@ class MainActivity : Activity() {
     private lateinit var selection: ListSelection<String>
     private lateinit var folders: FolderStore
     private lateinit var scanner: TagScanner
+    private lateinit var searchBar: SearchBar
+    private lateinit var header: View
 
     /** Read by the tag scanner's thread too. */
     @Volatile
     private var sortOrder = SortOrder()
 
     private var service: PlaybackService? = null
+
+    /** The library before the listener's edits (Android's index plus the files' own tags). */
+    private var unedited: List<Track> = emptyList()
+
+    /** The whole library as shown: edited and sorted. */
+    private var allTracks: List<Track> = emptyList()
+
+    /** The rows on screen: [allTracks], or what the search found. */
     private var tracks: List<Track>? = null
+    private var query = ""
+    private var topInset = 0
+    private var pendingWrite: List<Pair<Track, TagChanges>> = emptyList()
     private var loading = false
     private var askedForPermission = false
     private var permissionBlocked = false
@@ -111,7 +131,7 @@ class MainActivity : Activity() {
         permissionButton = findViewById(R.id.permission_button)
         card = findViewById(R.id.now_playing)
 
-        val header = layoutInflater.inflate(R.layout.header_library, list, false)
+        header = layoutInflater.inflate(R.layout.header_library, list, false)
         count = header.findViewById(R.id.count)
         header.findViewById<View>(R.id.folders).setOnClickListener { showFolders() }
         header.findViewById<View>(R.id.playlists).apply {
@@ -123,6 +143,15 @@ class MainActivity : Activity() {
             setOnClickListener { SortDialog.show(this@MainActivity, sortOrder, ::setSortOrder) }
         }
         header.findViewById<View>(R.id.info).setOnClickListener { startActivity(Intent(this, InfoActivity::class.java)) }
+        val searchView = findViewById<View>(R.id.search_bar)
+        searchBar = SearchBar(this, searchView, onQuery = { text -> setQuery(text) }, onShownOrHidden = { updateHeaderPadding() })
+        searchView.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) updateHeaderPadding()
+        }
+        header.findViewById<View>(R.id.search_open).apply {
+            visibility = if (Features.SEARCH) View.VISIBLE else View.GONE
+            setOnClickListener { searchBar.open() }
+        }
         list.addHeaderView(header, null, false)
         adapter = TrackAdapter(this)
         if (Features.SORTING) adapter.sortKey = sortOrder.key
@@ -134,6 +163,7 @@ class MainActivity : Activity() {
         }
 
         // Long-press starts picking songs; the order they're picked in is the order they play.
+        // Selected songs stay selected while the search changes what's on screen.
         selection = ListSelection(this, findViewById(R.id.selection_bar), keys = { tracks.orEmpty().map { it.id } }) {
             adapter.notifyDataSetChanged()
         }
@@ -150,10 +180,8 @@ class MainActivity : Activity() {
                     PlaylistDialogs.addToPlaylist(this, tracksFor(ids).map { it.toEntry() })
                 }
             }
-            if (Features.TRACK_DETAILS) {
-                selection.action(R.id.selection_info, enabledFor = { it == 1 }) { ids ->
-                    tracksFor(ids).firstOrNull()?.let { TrackDetails.show(this, it) }
-                }
+            if (Features.EDIT_TAGS || Features.LABELS || Features.TRACK_DETAILS) {
+                selection.action(R.id.selection_more, clears = false) { ids -> showSelectionMenu(ids) }
             }
         }
 
@@ -187,7 +215,14 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             val gutter = (16 * resources.displayMetrics.density).toInt()
-            header.setPadding(header.paddingLeft, bars.top + (48 * resources.displayMetrics.density).toInt(), header.paddingRight, header.paddingBottom)
+            topInset = bars.top
+            updateHeaderPadding()
+            (searchView.layoutParams as FrameLayout.LayoutParams).apply {
+                topMargin = bars.top + gutter / 2
+                leftMargin = bars.left + gutter / 2
+                rightMargin = bars.right + gutter / 2
+                searchView.layoutParams = this
+            }
             list.setPadding(bars.left + gutter, 0, bars.right + gutter, list.paddingBottom)
             permission.setPadding(bars.left + gutter * 2, bars.top, bars.right + gutter * 2, bars.bottom)
             (card.layoutParams as FrameLayout.LayoutParams).apply {
@@ -281,6 +316,17 @@ class MainActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_WRITE) {
+            val items = pendingWrite
+            pendingWrite = emptyList()
+            if (resultCode == RESULT_OK) {
+                runWrite(items)
+            } else {
+                Toast.makeText(this, R.string.write_denied, Toast.LENGTH_LONG).show()
+                runWrite(items.filter { !it.first.isIndexed }) // Files in added folders don't need asking
+            }
+            return
+        }
         if (requestCode != REQUEST_FOLDER || resultCode != RESULT_OK) return
         val tree = data?.data ?: return
         runCatching { folders.add(tree) }
@@ -301,33 +347,162 @@ class MainActivity : Activity() {
         loading = true
         io.execute {
             val cache = if (Features.FILE_TAGS) TagCache.load(this) else HashMap<String, TagCache.Item>()
-            val result = sorted(Library.load(this, cache))
+            val base = Library.load(this, cache)
+            val shown = present(base)
             runOnUiThread {
                 loading = false
                 if (isDestroyed) return@runOnUiThread
-                showTracks(result)
-                if (Features.FILE_TAGS) scanner.start(result, cache, ::sorted) { updated -> if (!isDestroyed) showTracks(updated) }
+                unedited = base
+                showLibrary(shown)
+                if (Features.FILE_TAGS) {
+                    scanner.start(base, cache, ::present) { updatedBase, updatedShown ->
+                        if (isDestroyed) return@start
+                        unedited = updatedBase
+                        showLibrary(updatedShown)
+                    }
+                }
             }
         }
     }
 
-    private fun showTracks(result: List<Track>) {
-        tracks = result
-        adapter.tracks = result
-        selection.retain(result.map { it.id })
+    /** The library as shown: the listener's edits applied, then sorted. Any thread. */
+    private fun present(base: List<Track>): List<Track> {
+        val edited = if (Features.EDIT_TAGS || Features.LABELS) SongEdits.apply(base, SongEdits.all(this)) else base
+        return sorted(edited)
+    }
+
+    /** Shows a new library: the search, if any, runs again over it. */
+    private fun showLibrary(shown: List<Track>) {
+        allTracks = shown
+        selection.retain(shown.map { it.id })
+        if (Features.LABELS) searchBar.setLabels(SongEdits.labels(this))
+        applySearch()
+    }
+
+    /** Re-applies the edits (after the listener changed some) and shows the result. */
+    private fun refreshEdits() {
+        val base = unedited
+        io.execute {
+            val shown = present(base)
+            runOnUiThread { if (!isDestroyed) showLibrary(shown) }
+        }
+    }
+
+    private fun setQuery(text: String) {
+        if (text == query) return
+        query = text
+        applySearch()
+        list.setSelection(0)
+    }
+
+    private fun applySearch() {
+        val all = allTracks
+        val q = query
+        if (q.isBlank()) return showRows(all)
+        io.execute {
+            val found = Search.filter(all, q)
+            runOnUiThread { if (!isDestroyed && query == q && allTracks === all) showRows(found) }
+        }
+    }
+
+    private fun showRows(rows: List<Track>) {
+        tracks = rows
+        adapter.tracks = rows
         updateCount()
     }
 
     private fun updateCount() {
-        val songs = tracks.orEmpty()
+        val shown = tracks.orEmpty()
+        val songs = resources.getQuantityString(R.plurals.song_count, allTracks.size, allTracks.size)
+        val total = if (query.isBlank()) songs else getString(R.string.search_count, shown.size, songs)
         count.text = when {
-            songs.isEmpty() -> getString(R.string.no_music)
-            !Features.SORTING -> resources.getQuantityString(R.plurals.song_count, songs.size, songs.size)
+            allTracks.isEmpty() -> getString(R.string.no_music)
+            !Features.SORTING -> total
             else -> getString(
                 if (sortOrder.reversed) R.string.sorted_by_reversed else R.string.sorted_by,
-                resources.getQuantityString(R.plurals.song_count, songs.size, songs.size),
+                total,
                 getString(SortDialog.label(sortOrder.key)),
             )
+        }
+    }
+
+    /** Room at the top of the list for the status bar, and for the search bar while it's open. */
+    private fun updateHeaderPadding() {
+        val density = resources.displayMetrics.density
+        val searchView = findViewById<View>(R.id.search_bar)
+        val top = if (searchBar.isOpen) topInset + searchView.height + (24 * density).toInt() else topInset + (48 * density).toInt()
+        if (header.paddingTop != top) header.setPadding(header.paddingLeft, top, header.paddingRight, header.paddingBottom)
+    }
+
+    /** The menu behind ⋮ while songs are selected: edit, details. */
+    private fun showSelectionMenu(ids: List<String>) {
+        val picked = tracksFor(ids)
+        val menu = PopupMenu(this, findViewById(R.id.selection_more))
+        if (Features.EDIT_TAGS || Features.LABELS) {
+            menu.menu.add(0, MENU_EDIT, 0, if (Features.EDIT_TAGS) R.string.edit_tags else R.string.edit_labels_only)
+        }
+        if (Features.TRACK_DETAILS) menu.menu.add(0, MENU_DETAILS, 1, R.string.song_details).isEnabled = picked.size == 1
+        menu.setOnMenuItemClickListener { item ->
+            selection.clear()
+            when (item.itemId) {
+                MENU_EDIT -> editTags(picked)
+                MENU_DETAILS -> showDetails(picked.first())
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun showDetails(track: Track) {
+        val edit: (() -> Unit)? = if (Features.EDIT_TAGS || Features.LABELS) ({ editTags(listOf(track)) }) else null
+        TrackDetails.show(this, track, edit)
+    }
+
+    /** Edits [picked]'s tags and labels; saves them in the app, and writes the files if asked. */
+    private fun editTags(picked: List<Track>) {
+        if (picked.isEmpty()) return
+        val labels = SongEdits.labels(this).map { it.first }
+        EditTagsDialog.show(this, picked, SongEdits.all(this), labels) { changes, write ->
+            io.execute {
+                SongEdits.put(this, changes)
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    refreshEdits()
+                    if (write.isNotEmpty()) writeToFiles(write)
+                }
+            }
+        }
+    }
+
+    /** Files Android indexed need the listener's OK (one system dialog for all of them); files in added folders don't. */
+    private fun writeToFiles(items: List<Pair<Track, TagChanges>>) {
+        val indexed = items.filter { it.first.isIndexed }.map { it.first.uri }
+        if (indexed.isEmpty()) return runWrite(items)
+        pendingWrite = items
+        val request = MediaStore.createWriteRequest(contentResolver, indexed)
+        @Suppress("DEPRECATION")
+        startIntentSenderForResult(request.intentSender, REQUEST_WRITE, null, 0, 0, 0)
+    }
+
+    private fun runWrite(items: List<Pair<Track, TagChanges>>) {
+        if (items.isEmpty()) return
+        Toast.makeText(this, resources.getQuantityString(R.plurals.writing_tags, items.size, items.size), Toast.LENGTH_SHORT).show()
+        io.execute {
+            val results = items.map { (track, changes) -> FileTagWriter.write(this, track, changes) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val messages = listOf(
+                    TagWriter.Result.WRITTEN to R.plurals.tags_written,
+                    TagWriter.Result.UNSUPPORTED to R.plurals.tags_unsupported,
+                    TagWriter.Result.NO_ACCESS to R.plurals.tags_no_access,
+                    TagWriter.Result.FAILED to R.plurals.tags_failed,
+                ).mapNotNull { (result, text) ->
+                    val n = results.count { it == result }
+                    if (n == 0) null else resources.getQuantityString(text, n, n)
+                }
+                Toast.makeText(this, messages.joinToString("\n"), Toast.LENGTH_LONG).show()
+                loadLibrary(force = true)
+            }
         }
     }
 
@@ -343,11 +518,7 @@ class MainActivity : Activity() {
             .apply()
         adapter.sortKey = order.key
         updateCount()
-        val current = tracks ?: return
-        io.execute {
-            val result = sorted(current)
-            runOnUiThread { if (!isDestroyed) showTracks(result) }
-        }
+        refreshEdits()
     }
 
     private fun loadSortOrder(): SortOrder {
@@ -359,7 +530,7 @@ class MainActivity : Activity() {
     /** The playing song's details: from the library, or read from the file if it isn't in it. */
     private fun showPlayingDetails() {
         val id = adapter.currentId ?: return
-        tracks?.firstOrNull { it.id == id }?.let { return TrackDetails.show(this, it) }
+        allTracks.firstOrNull { it.id == id }?.let { return showDetails(it) }
         io.execute {
             val track = Library.describe(this, Uri.parse(id))
             runOnUiThread { if (!isDestroyed) TrackDetails.show(this, track) }
@@ -368,7 +539,7 @@ class MainActivity : Activity() {
 
     /** The picked songs, in pick order. */
     private fun tracksFor(ids: List<String>): List<Track> {
-        val byId = tracks.orEmpty().associateBy { it.id }
+        val byId = allTracks.associateBy { it.id }
         return ids.mapNotNull { byId[it] }
     }
 
@@ -413,6 +584,9 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val REQUEST_WRITE = 3
+        const val MENU_EDIT = 1
+        const val MENU_DETAILS = 2
         const val PREFS = "library"
         const val PREF_SORT = "sort"
         const val PREF_REVERSED = "sort_reversed"

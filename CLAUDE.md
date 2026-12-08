@@ -78,13 +78,17 @@ test, why things are the way they are, and what is still open.
 - Left out on purpose: equalizer and bass boost, colors from album art.
 - Media3 1.11.1, one audio renderer only, float output.
 
-## Status (7 December 2026)
+## Status (8 December 2026)
 
 - Branch `ccr-26ae1b6d-enbhl5` has the rewrite and every feature since. Not merged into
   `master`.
 - New since: tags read from files (`library/tags/`), sorting, song details, and a fix for
   the player card's artwork showing as a plain square (the placeholder's tint stayed on).
-- Built and unit-tested in CI but **not yet tried on the phone**: reading tags from files,
+- New since: search, editing tags and labels (kept in the app, `SongEdits`), writing tags
+  into MP3 and FLAC files (`library/tags/write/`, backup, read-back check and restore), and
+  a repeat button in the notification. Writing M4A, Ogg/Opus and WAV tags is still to do.
+- Built and unit-tested in CI but **not yet tried on the phone**: search, tag editing and
+  writing, the notification repeat button, reading tags from files,
   sorting, song details, repeat with counts,
   parts, A–B loop, ordered selection and ranges, playlists, drag to reorder, the volume
   sliders, and the absolute-volume check (compare the info screen's Volume section with

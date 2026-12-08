@@ -52,4 +52,25 @@ object Features {
 
     /** Song details: tap the player card's title, or select one song and tap ⓘ. File: ui/TrackDetails.kt. */
     const val TRACK_DETAILS = true
+
+    /** A repeat button in the notification and on the lock screen. File: playback/SystemMediaControls.kt (SessionButton). */
+    const val NOTIFICATION_REPEAT = true
+
+    /** Searching the library, by any tag or label, with field words like "artist:". Files: library/Search.kt, ui/SearchBar.kt. */
+    const val SEARCH = true
+
+    /**
+     * Editing songs' tags in the app (kept by the app, shown on top of the file's own).
+     * Files: library/SongEdits.kt, ui/EditTagsDialog.kt.
+     */
+    const val EDIT_TAGS = true
+
+    /** The listener's own labels on songs ("workout"), found by search with #label. Kept in library/SongEdits.kt. */
+    const val LABELS = true
+
+    /**
+     * "Also write into the file" when editing tags: MP3 and FLAC so far. Files:
+     * library/tags/write/, library/FileTagWriter.kt.
+     */
+    const val WRITE_TAGS = true
 }

@@ -42,14 +42,15 @@ class ListSelection<K>(
 
     /**
      * Shows the bar button [viewId] and runs [run] with the picked keys, in pick order.
-     * [enabledFor] says, from the number picked, whether the button can be used.
+     * [enabledFor] says, from the number picked, whether the button can be used. With
+     * [clears] false the selection stays (for a button that opens a menu).
      */
-    fun action(viewId: Int, enabledFor: (Int) -> Boolean = { true }, run: (List<K>) -> Unit) {
+    fun action(viewId: Int, enabledFor: (Int) -> Boolean = { true }, clears: Boolean = true, run: (List<K>) -> Unit) {
         val button = bar.findViewById<View>(viewId).apply {
             visibility = View.VISIBLE
             setOnClickListener {
                 val picked = selection.items
-                clear()
+                if (clears) clear()
                 run(picked)
             }
         }

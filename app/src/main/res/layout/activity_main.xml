@@ -68,6 +68,13 @@
         android:visibility="gone" />
 
     <include
+        android:id="@+id/search_bar"
+        layout="@layout/search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top" />
+
+    <include
         android:id="@+id/selection_bar"
         layout="@layout/selection_bar"
         android:layout_width="match_parent"
