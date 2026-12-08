@@ -62,6 +62,10 @@ internal fun oggPage(serial: Long, sequence: Long, granule: Long, type: Int, var
     ascii("OggS"); u8(0); u8(type); le64(granule); le32(serial); le32(sequence); le32(0)
     u8(lacing.size); bytes(lacing.bytes())
     for (p in packets) bytes(p)
+}.also { page ->
+    // A real checksum, as in real files.
+    val crc = com.ferhatozcelik.jetpackcomposetemplate.library.tags.write.OggCrc.of(page)
+    for (i in 0..3) page[22 + i] = (crc shr (8 * i)).toByte()
 }
 
 /** An MP4 box. */

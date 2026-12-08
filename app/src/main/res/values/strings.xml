@@ -201,7 +201,7 @@
     <string name="edit_bad_number">Not a number</string>
     <string name="edit_undo">Undo my changes</string>
     <string name="edit_write">Also write into the file</string>
-    <string name="edit_write_note">MP3 and FLAC files for now; other formats keep the change in the app. Android asks before the app may change a file. The app checks each file after writing and puts the original back if anything is off. Labels stay in the app.</string>
+    <string name="edit_write_note">Works for MP3, FLAC, M4A, Ogg (Vorbis, Opus, Speex) and WAV; tracker modules keep the change in the app. Android asks before the app may change a file. The app checks each file after writing and puts the original back if anything is off. Labels stay in the app.</string>
     <plurals name="writing_tags">
         <item quantity="one">Writing into %d file…</item>
         <item quantity="other">Writing into %d files…</item>

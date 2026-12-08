@@ -36,9 +36,28 @@ internal object Id3Writer {
     fun plan(source: ByteSource, size: Long, changes: TagChanges): Plan? {
         val text = changes.asText()
         val oldSize = Id3.size(source, 0)
+        if (oldSize > size) return null
+        val tag = tag(source, changes, fitIn = true, padding = PADDING) ?: return null
+        val total = tag.size.toLong()
+
+        val hasV1 = size >= 128 + oldSize && source.read(size - 128, 3).hasAt(0, "TAG")
+        val audioLength = size - oldSize - if (hasV1) 128 else 0
+        val pieces = mutableListOf<Piece>(Piece.Data(tag), Piece.Copy(oldSize, audioLength))
+        if (hasV1) pieces += Piece.Data(v1(source.read(size - 128, 128), text))
+        return Plan(pieces, oldAudioStart = oldSize, newAudioStart = total, audioLength = audioLength)
+    }
+
+    /**
+     * The new ID3v2 tag for the tag at the start of [source] (or a new one). With [fitIn], a
+     * tag that fits in the old one's space takes exactly that space; otherwise it gets
+     * [padding] bytes of room to grow. Null if the old tag can't be rewritten safely.
+     */
+    fun tag(source: ByteSource, changes: TagChanges, fitIn: Boolean, padding: Int): ByteArray? {
+        val text = changes.asText()
+        val oldSize = Id3.size(source, 0)
         val header = source.read(0, 10)
         val major = if (oldSize > 0) header.u8(3) else 3
-        if (oldSize > 0 && (major !in 3..4 || header.u8(5) and 0x80 != 0 || oldSize > MAX_TAG || oldSize > size)) return null
+        if (oldSize > 0 && (major !in 3..4 || header.u8(5) and 0x80 != 0 || oldSize > MAX_TAG)) return null
 
         // Clearing the year also clears the original year, which players would show instead.
         val replaced = text.keys.flatMap { FRAMES.getValue(it) }.toSet() +
@@ -54,19 +73,14 @@ internal object Id3Writer {
             frames.write(textFrame(id, value, major))
         }
         val body = frames.toByteArray()
-        val total = if (oldSize > 0 && 10 + body.size <= oldSize) oldSize else 10L + body.size + PADDING
+        val total = if (fitIn && oldSize > 0 && 10 + body.size <= oldSize) oldSize else 10L + body.size + padding
         val tag = ByteArray(total.toInt())
         "ID3".forEachIndexed { i, c -> tag[i] = c.code.toByte() }
         tag[3] = major.toByte()
         // Flags cleared: no extended header, no footer, nothing unsynchronised.
         putSyncsafe(tag, 6, total - 10)
         body.copyInto(tag, 10)
-
-        val hasV1 = size >= 128 + oldSize && source.read(size - 128, 3).hasAt(0, "TAG")
-        val audioLength = size - oldSize - if (hasV1) 128 else 0
-        val pieces = mutableListOf<Piece>(Piece.Data(tag), Piece.Copy(oldSize, audioLength))
-        if (hasV1) pieces += Piece.Data(v1(source.read(size - 128, 128), text))
-        return Plan(pieces, oldAudioStart = oldSize, newAudioStart = total, audioLength = audioLength)
+        return tag
     }
 
     /** The old tag's frames, as they were, minus [replaced] ones. Null if the tag is damaged. */

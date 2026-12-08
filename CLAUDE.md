@@ -86,7 +86,7 @@ test, why things are the way they are, and what is still open.
   the player card's artwork showing as a plain square (the placeholder's tint stayed on).
 - New since: search, editing tags and labels (kept in the app, `SongEdits`), writing tags
   into MP3 and FLAC files (`library/tags/write/`, backup, read-back check and restore), and
-  a repeat button in the notification. Writing M4A, Ogg/Opus and WAV tags is still to do.
+  a repeat button in the notification. Writing now covers M4A, Ogg (Vorbis, Opus, Speex, FLAC) and WAV too.
 - Built and unit-tested in CI but **not yet tried on the phone**: search, tag editing and
   writing, the notification repeat button, reading tags from files,
   sorting, song details, repeat with counts,

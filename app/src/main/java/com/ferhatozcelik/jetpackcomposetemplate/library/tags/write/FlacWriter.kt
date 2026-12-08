@@ -2,10 +2,8 @@ package com.ferhatozcelik.jetpackcomposetemplate.library.tags.write
 
 import com.ferhatozcelik.jetpackcomposetemplate.library.tags.Id3
 import com.ferhatozcelik.jetpackcomposetemplate.library.tags.hasAt
-import com.ferhatozcelik.jetpackcomposetemplate.library.tags.le32
 import com.ferhatozcelik.jetpackcomposetemplate.library.tags.u8
 import com.ferhatozcelik.jetpackcomposetemplate.playback.ByteSource
-import java.io.ByteArrayOutputStream
 
 /**
  * Writes FLAC tags: a new Vorbis comment block, keeping its other comments (ReplayGain,
@@ -18,9 +16,6 @@ internal object FlacWriter {
     private const val TYPE_COMMENTS = 4
     private const val PADDING = 8192
     private const val MAX_BLOCK = (1 shl 24) - 1
-
-    /** Other names players use for the same fields, removed along with them. */
-    private val ALIASES = mapOf("ALBUMARTIST" to setOf("ALBUM ARTIST", "ALBUM_ARTIST"), "DATE" to setOf("YEAR"))
 
     private class Block(val type: Int, val offset: Long, val length: Int)
 
@@ -44,7 +39,7 @@ internal object FlacWriter {
         if (blocks.firstOrNull()?.type != 0) return null // STREAMINFO must come first
 
         val oldComments = blocks.firstOrNull { it.type == TYPE_COMMENTS }
-        val comments = comments(oldComments?.let { source.read(it.offset, it.length) }, changes.asText()) ?: return null
+        val comments = CommentEditor.edit(oldComments?.let { source.read(it.offset, it.length) }, 0, changes.asText())?.comments ?: return null
         if (comments.size > MAX_BLOCK) return null
 
         // The kept blocks, with the new comments where the old ones were (or after STREAMINFO).
@@ -80,45 +75,6 @@ internal object FlacWriter {
         val newEnd = start + 4 + needed + if (padding >= 0) 4 + padding else 0L
         pieces += Piece.Copy(oldEnd, size - oldEnd)
         return Plan(pieces, oldAudioStart = oldEnd, newAudioStart = newEnd, audioLength = size - oldEnd)
-    }
-
-    /** The comment block with [text] set: the old entries for those fields go, the rest stay. */
-    private fun comments(old: ByteArray?, text: Map<String, String?>): ByteArray? {
-        var vendor = "Basic Audio Player".toByteArray()
-        val entries = ArrayList<ByteArray>()
-        if (old != null) {
-            var p = 0
-            fun int(): Int? = if (p + 4 > old.size) null else old.le32(p).toInt().also { p += 4 }
-            val vendorLength = int() ?: return null
-            if (vendorLength < 0 || vendorLength > old.size - p) return null
-            vendor = old.copyOfRange(p, p + vendorLength)
-            p += vendorLength
-            val count = int() ?: return null
-            repeat(count) {
-                val length = int() ?: return null
-                if (length < 0 || length > old.size - p) return null
-                entries += old.copyOfRange(p, p + length)
-                p += length
-            }
-        }
-        // Clearing the year also clears the original year, which players would show instead.
-        val removed = text.keys.flatMap { listOf(it) + ALIASES[it].orEmpty() }.toSet() +
-            if (text["DATE"] == "") setOf("ORIGINALDATE", "ORIGINALYEAR") else emptySet()
-        val keptEntries = entries.filter { entry ->
-            val eq = entry.indexOf('='.code.toByte())
-            eq <= 0 || String(entry, 0, eq, Charsets.US_ASCII).uppercase() !in removed
-        }
-        val added = text.filterValues { !it.isNullOrEmpty() }.map { (k, v) -> "$k=$v".toByteArray(Charsets.UTF_8) }
-        val out = ByteArrayOutputStream()
-        fun int(v: Int) = repeat(4) { out.write((v ushr (8 * it)) and 0xFF) }
-        int(vendor.size)
-        out.write(vendor)
-        int(keptEntries.size + added.size)
-        for (e in keptEntries + added) {
-            int(e.size)
-            out.write(e)
-        }
-        return out.toByteArray()
     }
 
     private fun blockHeader(type: Int, length: Int, last: Boolean) = byteArrayOf(

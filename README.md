@@ -62,7 +62,9 @@ under **Folders** in the app; it is scanned along with the MediaStore library.
   album, album artist, genre, year, track and disc, for one song or many at once (fields left
   empty keep each song's value), plus your own labels. Edits are kept by the app and shown
   everywhere in it, the notification included. "Also write into the file" puts the tag fields
-  into MP3 and FLAC files too (after Android asks you): the app backs the file up, writes,
+  into the file too (after Android asks you): MP3 (ID3v2 and v1), FLAC, M4A (with chunk
+  offsets moved when the tags in front of the audio grow), Ogg Vorbis, Opus, Speex and FLAC
+  (pages renumbered when needed), and WAV (INFO and ID3 chunks). The app backs the file up, writes,
   reads it back to check the tags and that the audio is byte for byte the same, and puts the
   original back otherwise. Labels stay in the app.
 - **Repeat in the notification**: the media controls in the notification and on the lock
@@ -161,7 +163,7 @@ Android views.
 | `ui/SortDialog.kt`, `TrackDetails.kt`, `TrackText.kt` | Sort picker, song details, details as text. |
 | `library/Search.kt`, `ui/SearchBar.kt` | Search queries and matching; the search bar. |
 | `library/SongEdits.kt`, `ui/EditTagsDialog.kt` | Edits and labels kept by the app; the edit dialog. |
-| `library/tags/write/`, `library/FileTagWriter.kt` | Writing tags into MP3 and FLAC files, with backup and check. |
+| `library/tags/write/`, `library/FileTagWriter.kt` | Writing tags into MP3, FLAC, M4A, Ogg and WAV files, with backup and check. |
 | `ui/MainActivity.kt` | The activity, permission flow, list, folders dialog and "Open with". |
 | `ui/InfoActivity.kt`, `AudioReport.kt`, `playback/OutputLog.kt` | The audio info screen and the log behind it. |
 | `ui/NowPlayingCard.kt`, `WaveSeekBar.kt`, `PlayPauseButton.kt`, `TrackAdapter.kt` | The views. |

@@ -47,5 +47,14 @@ sealed interface Piece {
     class Copy(val from: Long, override val length: Long) : Piece
 }
 
-/** The pieces, and where the audio is before and after, to check it came through unchanged. */
-class Plan(val pieces: List<Piece>, val oldAudioStart: Long, val newAudioStart: Long, val audioLength: Long)
+/**
+ * The pieces, and where the audio is before and after, to check it came through unchanged.
+ * [audioCheck], if set, replaces that byte comparison: it gets the new file and the backup.
+ */
+class Plan(
+    val pieces: List<Piece>,
+    val oldAudioStart: Long,
+    val newAudioStart: Long,
+    val audioLength: Long,
+    val audioCheck: ((written: FileIO, original: FileIO) -> Boolean)? = null,
+)
