@@ -37,9 +37,14 @@ test, why things are the way they are, and what is still open.
 - Local build: JDK 17, Android SDK with NDK, CMake 3.22.1 (Android Studio installs them).
   `./gradlew assembleRelease`, unit tests with `./gradlew testReleaseUnitTest`. The first
   build downloads libFLAC, libspeex, libogg and libopenmpt (SHA-256 checked).
-- Signing: unless the signing secrets in the README are set, every CI build is signed with
-  a new throwaway key, so Android refuses to install it over the previous one. Uninstalling
-  first deletes the app's data (added folders, playlists): ask before doing that.
+- Signing: the owner has a release key (`release.jks` + its password, kept by the owner,
+  never in the repository, which is public). The SIGNING_* repository secrets are not set
+  (cloud sessions can't set them), so CI signs with a throwaway key; every APK handed to the
+  owner must be re-signed first with `tools/SignApk.java` (see its header), and its printed
+  fingerprint must be
+  08:02:8B:A1:37:99:9B:28:8B:5B:99:34:C5:5B:B4:FA:DB:9C:80:EE:86:61:33:24:CC:00:9D:C1:3D:F4:23:15.
+  If the key isn't at hand, ask the owner for it rather than sending an unsigned build:
+  an APK with another key can't update the installed app, and uninstalling deletes its data.
 - The phone over USB (Android platform-tools; USB debugging on):
   - install: `adb install -r app-release.apk`
   - app id: `com.ferhatozcelik.jetpackcomposetemplate` (left over from the template)

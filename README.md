@@ -257,6 +257,10 @@ and add these repository secrets (Settings > Secrets and variables > Actions):
 | `SIGNING_KEY_ALIAS` | `release` |
 | `SIGNING_KEY_PASSWORD` | the key password |
 
+Without the secrets, an APK built by CI can be re-signed with the same key afterwards:
+`java -cp apksig.jar tools/SignApk.java release.jks password.txt in.apk out.apk` (apksig is
+`com.android.tools.build:apksig` from maven.google.com).
+
 Keep `release.jks` out of the repository. The first APK signed with the new key needs
 the old app to be uninstalled once; after that, updates install normally.
 
